@@ -9,6 +9,10 @@
  * and after it. It is kept apart from `src/core/script/` for the reason the
  * composition's file helpers are: so that importing the language never drags
  * `node:fs` into a web build.
+ *
+ * A Markdown file - `.md` or `.markdown` - is read as the napkin script it
+ * becomes (core/script/markdown-file.ts): its front matter the page, its body
+ * one Markdown Flow text. What is said of it is at the file's own lines.
  */
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -19,19 +23,29 @@ import { readSketchBook } from './sketchbook.js';
 import { applyCompositionStyleToBook, compositionReportLines, validateCompositionStyle, type CompositionStyle } from './composition-style.js';
 import { evaluate, type EvaluateOptions, type ScriptSource, type ScriptStats } from './script/evaluate.js';
 import type { Diagnostic } from './script/instructions.js';
+import { atMarkdownLines, markdownScript } from './script/markdown-file.js';
 import type { ScriptDocument } from './script/media.js';
 import { renderBook, type RenderFormat, type RenderSketchOptions } from './script/render.js';
 import type { SketchBook } from './types.js';
 
+/** Whether a path names a Markdown file: `.md` or `.markdown`, in any case. */
+export function isMarkdownPath(path: string): boolean {
+  return /\.(?:md|markdown)$/i.test(path);
+}
+
 /**
  * Reads a script file. A `.json` file is the object form and comes back as
- * its JSON value; anything else is napkin script text. Throws when the file
- * cannot be read, and when a `.json` file is not JSON or holds something
- * other than an array, since then it is not a script at all. What is wrong
- * inside a script is not thrown: `evaluate` reports it as diagnostics.
+ * its JSON value; a `.md` or `.markdown` file comes back as the napkin script
+ * it becomes, which `markdownScript` in `napkin-sketch/markdown` also gives
+ * with what its front matter could not use; anything else is napkin script
+ * text. Throws when the file cannot be read, and when a `.json` file is not
+ * JSON or holds something other than an array, since then it is not a script
+ * at all. What is wrong inside a script is not thrown: `evaluate` reports it
+ * as diagnostics.
  */
 export async function readScript(path: string): Promise<ScriptSource> {
   const text = (await readFile(path, 'utf8')).replace(/^\uFEFF/, '');
+  if (isMarkdownPath(path)) return markdownScript(text).script;
   if (!/\.json$/i.test(path)) return text;
   let value: unknown;
   try {
@@ -359,6 +373,14 @@ export interface DrawToFilesOptions extends Omit<EvaluateOptions, 'assets' | 'do
    * Throws when it is not a style.
    */
   compositionStyle?: CompositionStyle | unknown;
+  /**
+   * The source is a Markdown file's text, not a script: its front matter
+   * gives the page and its body is one Markdown Flow text
+   * (core/script/markdown-file.ts), and every diagnostic is at a line of the
+   * file. {@link drawFile} reads a `.md` or `.markdown` path so unless this is
+   * false; with true it reads any path so.
+   */
+  markdown?: boolean;
 }
 
 /** What {@link drawToFiles} and {@link drawFile} give back: what the CLI prints with `--json`, less the version. */
@@ -374,8 +396,9 @@ export interface DrawResult {
   warnings: string[];
 }
 
-async function draw(source: ScriptSource, options: DrawToFilesOptions): Promise<DrawResult> {
+async function draw(given: ScriptSource, options: DrawToFilesOptions): Promise<DrawResult> {
   const {
+    markdown,
     assets,
     documents,
     base,
@@ -391,11 +414,15 @@ async function draw(source: ScriptSource, options: DrawToFilesOptions): Promise<
     decodeImage,
     onWarning,
     fonts,
-    resolveLink: given,
+    resolveLink: linkResolver,
     compositionStyle,
     ...run
   } = options;
-  const resolveLink = given ?? resolveLinkFromDir(base ?? process.cwd());
+  const resolveLink = linkResolver ?? resolveLinkFromDir(base ?? process.cwd());
+  // A Markdown file is drawn as the script it becomes, and what is said of it is at its own lines.
+  if (markdown && typeof given !== 'string') throw new Error('napkin-sketch: a Markdown file is text, not the object form of a script');
+  const made = markdown && typeof given === 'string' ? markdownScript(given) : null;
+  const source = made ? made.script : given;
   const result = evaluate(source, {
     ...run,
     name: name ?? defaultName,
@@ -414,14 +441,15 @@ async function draw(source: ScriptSource, options: DrawToFilesOptions): Promise<
     book = styled.book;
     for (const line of compositionReportLines(styled.report)) warn(`${styled.report.style}: ${line}`);
   }
+  const diagnostics = made ? [...made.diagnostics, ...atMarkdownLines(result.diagnostics, made.bodyLine)] : result.diagnostics;
   const done = (ok: boolean, files: WrittenFile[]): DrawResult => ({
     ok,
     files,
-    diagnostics: result.diagnostics,
+    diagnostics,
     stats: result.stats,
     warnings,
   });
-  if (strict && result.diagnostics.length > 0) return done(false, []);
+  if (strict && diagnostics.length > 0) return done(false, []);
   const rendered = renderFiles(book, {
     out,
     base,
@@ -455,14 +483,18 @@ export async function drawToFiles(source: ScriptSource, options: DrawToFilesOpti
 /**
  * Reads a script file with {@link readScript} and writes what it drew, as
  * {@link drawToFiles} does. The book is named after the file - `card` for
- * `card.napkin` - unless the script's `name` or the options name it, and the
- * script's links are read inside the script's own folder unless `base` says
- * otherwise.
+ * `card.napkin`, `notes` for `notes.md` - unless the script's `name` or the
+ * options name it, and the script's links are read inside the script's own
+ * folder unless `base` says otherwise. A Markdown file is drawn as `markdown`
+ * says, which a `.md` or `.markdown` path turns on.
  */
 export async function drawFile(path: string, options: DrawToFilesOptions = {}): Promise<DrawResult> {
-  const source = await readScript(path);
+  const markdown = options.markdown ?? isMarkdownPath(path);
+  // A Markdown file's own text, drawn as Markdown, or as a script when `markdown` is false.
+  const source = markdown || isMarkdownPath(path) ? (await readFile(path, 'utf8')).replace(/^﻿/, '') : await readScript(path);
   return draw(source, {
     ...options,
+    markdown,
     base: options.base ?? dirname(resolve(path)),
     defaultName: options.defaultName ?? scriptName(path),
   });

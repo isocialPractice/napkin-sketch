@@ -19,7 +19,8 @@
  *
  * A drawing it draws shows its Markdown Flow text as the Markdown renders,
  * and its code accented: it reads Markdown with marked's lexer and code with
- * highlight.js, as the command line does.
+ * highlight.js, as the command line does. A whole Markdown file draws as a
+ * script does - `drawFile('notes.md')` - its front matter giving the page.
  */
 
 import '../markdown/core.js';

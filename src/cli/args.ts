@@ -45,6 +45,8 @@ export interface CommandArgs {
   crop: CropArg | undefined;
   /** `--limit`: the instruction budget. */
   limit: number | undefined;
+  /** `--markdown`: read the input as a Markdown file, whatever its extension, standard input among them. */
+  markdown: boolean;
   /** `--page`, counting from 1. */
   page: number | undefined;
   /** `render --animate`: the measured cycle to draw the page's figure through. */
@@ -83,8 +85,8 @@ export interface CommandArgs {
  * documentation's tables are both made from this, so they cannot disagree.
  */
 export const COMMAND_SUMMARIES: { readonly [C in Command]: { usage: string; summary: string } } = {
-  draw: { usage: 'draw <script | ->', summary: 'Draw a napkin script to svg, png, pdf, skbk or jsx files.' },
-  check: { usage: 'check <script | ->', summary: 'Read and run a script, report what is wrong, write nothing.' },
+  draw: { usage: 'draw <script | ->', summary: 'Draw a napkin script or a Markdown file to svg, png, pdf, skbk or jsx files.' },
+  check: { usage: 'check <script | ->', summary: 'Read and run a script or a Markdown file, report what is wrong, write nothing.' },
   render: { usage: 'render <book.skbk>', summary: 'Write a sketch book as svg, png, pdf, skbk or jsx files, or its figure as animation frames.' },
   verbs: { usage: 'verbs', summary: "List napkin script's verbs and the shape library." },
   vendor: {
@@ -111,6 +113,7 @@ export const FLAG_SUMMARIES: { readonly [flag: string]: { value?: string; summar
   '--scale': { value: '<n>', summary: 'PNG pixels a page pixel.' },
   '--crop': { value: 'auto|none|<x,y,w,h>', summary: 'What every file is cut to.' },
   '--limit': { value: '<n>', summary: 'The most instructions a run may execute.' },
+  '--markdown': { summary: 'Read the input as a Markdown file whatever its extension, standard input among them: its front matter gives the page, and its body is one Markdown Flow text.' },
   '--prompt': { value: '<request>', summary: 'Experimental: ask the AI helper for a script that draws this, and draw it; the script is kept as <name>.napkin.' },
   '--helper': { value: '<command>', summary: 'Experimental: the AI helper command --prompt runs: $NAPKIN_SCRIPT_HELPER unless given, else Claude Code.' },
   '--page': { value: '<n>', summary: 'Only this page of the book, counting from 1.' },
@@ -132,8 +135,8 @@ export const FLAG_SUMMARIES: { readonly [flag: string]: { value?: string; summar
 
 /** The flags each subcommand takes, besides `-h` and `--help`. */
 export const COMMAND_FLAGS: { readonly [C in Command]: readonly string[] } = {
-  draw: ['--to', '--out', '--name', '--base', '--asset', '--use', '--font', '--composition-style', '--seed', '--scale', '--crop', '--limit', '--prompt', '--helper', '--json', '--strict', '--quiet'],
-  check: ['--base', '--asset', '--use', '--seed', '--limit', '--json', '--strict', '--quiet'],
+  draw: ['--to', '--out', '--name', '--base', '--asset', '--use', '--font', '--composition-style', '--seed', '--scale', '--crop', '--limit', '--markdown', '--prompt', '--helper', '--json', '--strict', '--quiet'],
+  check: ['--base', '--asset', '--use', '--seed', '--limit', '--markdown', '--json', '--strict', '--quiet'],
   render: ['--to', '--page', '--animate', '--frames', '--facing', '--out', '--name', '--base', '--font', '--scale', '--crop', '--json', '--strict', '--quiet'],
   verbs: ['--category', '--json'],
   vendor: ['--out', '--types', '--ai-helper', '--offline', '--check', '--list', '--json', '--quiet'],
@@ -296,6 +299,7 @@ export function parseCommand(command: Command, argv: readonly string[]): Command
     scale: undefined,
     crop: undefined,
     limit: undefined,
+    markdown: false,
     page: undefined,
     animate: undefined,
     frames: undefined,
@@ -339,6 +343,7 @@ export function parseCommand(command: Command, argv: readonly string[]): Command
       if (eq > 0) args.errors.push(`${flag} takes no value`);
       else if (flag === '--json') args.json = true;
       else if (flag === '--strict') args.strict = true;
+      else if (flag === '--markdown') args.markdown = true;
       else if (flag === '--quiet') args.quiet = true;
       else if (flag === '--types') args.types = true;
       else if (flag === '--offline') args.offline = true;
@@ -372,6 +377,8 @@ export function parseCommand(command: Command, argv: readonly string[]): Command
     } else if (copying && args.out === undefined) args.errors.push('vendor needs --out, the folder to copy the parts into');
   } else if (command === 'verbs') {
     if (positional.length > 0) args.errors.push(`verbs takes no script; not "${positional.join(' ')}"`);
+  } else if (args.prompt !== undefined && args.markdown) {
+    args.errors.push('--markdown reads the input as a Markdown file, and --prompt has no input');
   } else if (args.prompt !== undefined && positional.length > 0) {
     args.errors.push(`draw reads a script or a --prompt, not both; not ${positional.join(', ')} with --prompt`);
   } else if (positional.length > 1) {

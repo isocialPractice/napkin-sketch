@@ -9,8 +9,8 @@ Reminders for the four commands: their flags, exit codes, the JSON report and th
 <!-- commands:start -->
 | Command | Does |
 | --- | --- |
-| `napkin-sketch draw <script \| ->` | Draw a napkin script to svg, png, pdf, skbk or jsx files. |
-| `napkin-sketch check <script \| ->` | Read and run a script, report what is wrong, write nothing. |
+| `napkin-sketch draw <script \| ->` | Draw a napkin script or a Markdown file to svg, png, pdf, skbk or jsx files. |
+| `napkin-sketch check <script \| ->` | Read and run a script or a Markdown file, report what is wrong, write nothing. |
 | `napkin-sketch render <book.skbk>` | Write a sketch book as svg, png, pdf, skbk or jsx files, or its figure as animation frames. |
 | `napkin-sketch verbs` | List napkin script's verbs and the shape library. |
 | `napkin-sketch vendor <part...> --out <dir>` | Copy parts of the package into a project, pinned by version and hash, with a check that needs nothing installed. |
@@ -34,6 +34,7 @@ Reminders for the four commands: their flags, exit codes, the JSON report and th
 | `--scale <n>` | yes |  | yes |  |  |  | PNG pixels a page pixel. |
 | `--crop auto\|none\|<x,y,w,h>` | yes |  | yes |  |  |  | What every file is cut to. |
 | `--limit <n>` | yes | yes |  |  |  |  | The most instructions a run may execute. |
+| `--markdown` | yes | yes |  |  |  |  | Read the input as a Markdown file whatever its extension, standard input among them: its front matter gives the page, and its body is one Markdown Flow text. |
 | `--prompt <request>` | yes |  |  |  |  |  | Experimental: ask the AI helper for a script that draws this, and draw it; the script is kept as <name>.napkin. |
 | `--helper <command>` | yes |  |  |  |  |  | Experimental: the AI helper command --prompt runs: $NAPKIN_SCRIPT_HELPER unless given, else Claude Code. |
 | `--page <n>` |  |  | yes |  |  |  | Only this page of the book, counting from 1. |

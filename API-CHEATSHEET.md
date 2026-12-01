@@ -87,8 +87,8 @@ The whole API on one page: every verb, the command line, the imports, the render
 <!-- commands:start -->
 | Command | Does |
 | --- | --- |
-| `napkin-sketch draw <script \| ->` | Draw a napkin script to svg, png, pdf, skbk or jsx files. |
-| `napkin-sketch check <script \| ->` | Read and run a script, report what is wrong, write nothing. |
+| `napkin-sketch draw <script \| ->` | Draw a napkin script or a Markdown file to svg, png, pdf, skbk or jsx files. |
+| `napkin-sketch check <script \| ->` | Read and run a script or a Markdown file, report what is wrong, write nothing. |
 | `napkin-sketch render <book.skbk>` | Write a sketch book as svg, png, pdf, skbk or jsx files, or its figure as animation frames. |
 | `napkin-sketch verbs` | List napkin script's verbs and the shape library. |
 | `napkin-sketch vendor <part...> --out <dir>` | Copy parts of the package into a project, pinned by version and hash, with a check that needs nothing installed. |

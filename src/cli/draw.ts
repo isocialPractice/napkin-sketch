@@ -26,6 +26,7 @@ import type { LinkResolver } from '../core/link.js';
 import {
   drawToFiles,
   fileStem,
+  isMarkdownPath,
   loadAssets,
   loadDocuments,
   loadFonts,
@@ -45,6 +46,7 @@ import { MeasuredFramesError, measuredFramesScript } from '../core/script/animat
 import { formatDiagnostic, makeDiagnostic } from '../core/script/diagnostics.js';
 import { evaluate, type ScriptSource, type ScriptStats } from '../core/script/evaluate.js';
 import { DIAGNOSTICS, SCRIPT_VERSION, VERB_CATEGORIES, VERBS, type Diagnostic } from '../core/script/instructions.js';
+import { atMarkdownLines, markdownScript } from '../core/script/markdown-file.js';
 import { SHAPE_NAMES } from '../core/script/library.js';
 import type { RenderFormat } from '../core/script/render.js';
 import { readSketchBook } from '../core/sketchbook.js';
@@ -142,9 +144,11 @@ napkin-sketch draw --prompt "<request>" [options]
 
 Draws a napkin script to files, with no window. "-" reads the script from
 standard input; a .json script, or standard input starting with "[", is the
-object form. With --prompt an AI tool writes the script from the request
-first: it is checked, sent back once with its errors if it has any, drawn,
-and kept as <name>.napkin beside the files.
+object form. A .md or .markdown file, or any input with --markdown, is a
+Markdown file: its front matter gives the page, and its body is drawn as one
+Markdown Flow text. With --prompt an AI tool writes the script from the
+request first: it is checked, sent back once with its errors if it has any,
+drawn, and kept as <name>.napkin beside the files.
 
 Options:
   --to <formats>          svg, png, pdf, skbk, jsx, comma-separated (default:
@@ -165,6 +169,8 @@ Options:
   --crop auto|none|<x,y,w,h>
                           What every file is cut to (default: the script's crop)
   --limit <n>             The most instructions a run may execute
+  --markdown              Read the input as a Markdown file, whatever its
+                          extension, standard input among them
   --prompt <request>      Experimental: ask the AI helper for a script that
                           draws this
   --helper <command>      Experimental: the helper command (default:
@@ -185,6 +191,8 @@ or written; 4 --prompt got no script back from the AI helper.
   check: `napkin-sketch check <script | -> [options]
 
 Reads and runs a script, writes nothing, and reports what is wrong with it.
+A .md or .markdown file, or any input with --markdown, is a Markdown file,
+checked as draw would draw it, each problem at a line of the file.
 
 Options:
   --base <dir>            The folder linked files are read inside
@@ -192,6 +200,8 @@ Options:
   --use <name>=<book>     A .skbk book the script copies in; repeatable
   --seed <n>              The seed for the hand-drawn pass
   --limit <n>             The most instructions a run may execute
+  --markdown              Read the input as a Markdown file, whatever its
+                          extension
   --json                  Print one line of JSON on standard output, nothing else
   --strict                Fail on a warning as on an error
   --quiet                 Print errors and nothing else
@@ -415,8 +425,20 @@ function scriptFrom(text: string, json: boolean): { source: ScriptSource | null;
   return { source: value, diagnostics: [] };
 }
 
-/** Reads the script a command names: a file, or standard input for `-`. */
-async function readScriptInput(io: CommandIo, input: string): Promise<{ source: ScriptSource | null; diagnostics: Diagnostic[] }> {
+/** A command's input as it was read: a script, or a Markdown file's text, or none and why. */
+interface ScriptInput {
+  source: ScriptSource | null;
+  diagnostics: Diagnostic[];
+  /** The source is a Markdown file's text, drawn as the script it becomes. */
+  markdown: boolean;
+}
+
+/**
+ * Reads the input a command names: a file, or standard input for `-`. A
+ * `.md` or `.markdown` file, or any input with `--markdown`, is a Markdown
+ * file's text; anything else is a script.
+ */
+async function readScriptInput(io: CommandIo, input: string, args: CommandArgs): Promise<ScriptInput> {
   let text: string;
   if (input === '-') {
     text = await readAll(io.stdin);
@@ -428,7 +450,8 @@ async function readScriptInput(io: CommandIo, input: string): Promise<{ source: 
     }
   }
   text = text.replace(/^\uFEFF/, '');
-  return scriptFrom(text, input === '-' ? /^\s*[[{]/.test(text) : /\.json$/i.test(input));
+  if (args.markdown || (input !== '-' && isMarkdownPath(input))) return { source: text, diagnostics: [], markdown: true };
+  return { ...scriptFrom(text, input === '-' ? /^\s*[[{]/.test(text) : /\.json$/i.test(input)), markdown: false };
 }
 
 /** A link resolver inside `base` that remembers every link it could not read. */
@@ -476,7 +499,7 @@ function shown(files: readonly WrittenFile[], args: CommandArgs, cwd: string): C
 async function draw(io: CommandIo, args: CommandArgs, report: CommandReport): Promise<number> {
   if (args.prompt !== undefined) return drawFromPrompt(io, args, report, args.prompt);
   const input = args.input!;
-  const read = await readScriptInput(io, input);
+  const read = await readScriptInput(io, input, args);
   if (!read.source) {
     report.diagnostics = read.diagnostics;
     return finish(io, args, report, EXIT.script);
@@ -488,6 +511,7 @@ async function draw(io: CommandIo, args: CommandArgs, report: CommandReport): Pr
     defaultName: input === '-' ? undefined : scriptName(input),
     assets: fromCwd(args.assets, io.cwd),
     documents: fromCwd(args.documents, io.cwd),
+    markdown: read.markdown,
   });
 }
 
@@ -498,6 +522,8 @@ interface DrawFrom {
   defaultName: string | undefined;
   assets: DrawToFilesOptions['assets'];
   documents: DrawToFilesOptions['documents'];
+  /** The source is a Markdown file's text. */
+  markdown?: boolean;
 }
 
 /**
@@ -548,6 +574,7 @@ async function drawSource(io: CommandIo, args: CommandArgs, report: CommandRepor
       scale: args.scale,
       crop: args.crop,
       strict: args.strict,
+      markdown: from.markdown ?? false,
       ...(compositionStyle ? { compositionStyle } : {}),
     });
   } catch (err) {
@@ -650,11 +677,13 @@ async function drawFromPrompt(io: CommandIo, args: CommandArgs, report: CommandR
 
 async function check(io: CommandIo, args: CommandArgs, report: CommandReport): Promise<number> {
   const input = args.input!;
-  const read = await readScriptInput(io, input);
+  const read = await readScriptInput(io, input, args);
   if (!read.source) {
     report.diagnostics = read.diagnostics;
     return finish(io, args, report, EXIT.script);
   }
+  // A Markdown file is checked as the script it becomes, each problem at a line of the file.
+  const made = read.markdown && typeof read.source === 'string' ? markdownScript(read.source) : null;
   const base = resolve(io.cwd, args.base ?? (input === '-' ? '.' : dirname(input)));
   const links = watchedLinks(base);
   let assets: Record<string, string> | undefined;
@@ -665,7 +694,7 @@ async function check(io: CommandIo, args: CommandArgs, report: CommandReport): P
   } catch (err) {
     throw new IoError((err as Error).message.replace(/^napkin-sketch: /, ''));
   }
-  const result = evaluate(read.source, {
+  const result = evaluate(made ? made.script : read.source, {
     ...(input === '-' ? {} : { name: scriptName(input) }),
     seed: args.seed,
     ...(args.limit !== undefined ? { limits: { instructions: args.limit } } : {}),
@@ -673,10 +702,10 @@ async function check(io: CommandIo, args: CommandArgs, report: CommandReport): P
     documents,
     resolveLink: links.resolveLink,
   });
-  report.diagnostics = result.diagnostics;
+  report.diagnostics = made ? [...made.diagnostics, ...atMarkdownLines(result.diagnostics, made.bodyLine)] : result.diagnostics;
   report.stats = result.stats;
   if (links.unread.length > 0) return finish(io, args, report, EXIT.io, { kind: 'io', message: unreadMessage(links.unread, base, io.cwd) });
-  const failed = !result.ok || (args.strict && result.diagnostics.length > 0);
+  const failed = !result.ok || (args.strict && report.diagnostics.length > 0);
   return finish(io, args, report, failed ? EXIT.script : EXIT.ok);
 }
 

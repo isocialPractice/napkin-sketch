@@ -48,8 +48,8 @@
 <div class="table-wrap"><table>
 <thead><tr><th>Command</th><th>Does</th></tr></thead>
 <tbody>
-<tr><td><code>napkin-sketch draw &lt;script | -&gt;</code></td><td>Draw a napkin script to svg, png, pdf, skbk or jsx files.</td></tr>
-<tr><td><code>napkin-sketch check &lt;script | -&gt;</code></td><td>Read and run a script, report what is wrong, write nothing.</td></tr>
+<tr><td><code>napkin-sketch draw &lt;script | -&gt;</code></td><td>Draw a napkin script or a Markdown file to svg, png, pdf, skbk or jsx files.</td></tr>
+<tr><td><code>napkin-sketch check &lt;script | -&gt;</code></td><td>Read and run a script or a Markdown file, report what is wrong, write nothing.</td></tr>
 <tr><td><code>napkin-sketch render &lt;book.skbk&gt;</code></td><td>Write a sketch book as svg, png, pdf, skbk or jsx files, or its figure as animation frames.</td></tr>
 <tr><td><code>napkin-sketch verbs</code></td><td>List napkin script's verbs and the shape library.</td></tr>
 <tr><td><code>napkin-sketch vendor &lt;part...&gt; --out &lt;dir&gt;</code></td><td>Copy parts of the package into a project, pinned by version and hash, with a check that needs nothing installed.</td></tr>
@@ -71,6 +71,7 @@
 <tr><td><code>--scale &lt;n&gt;</code></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>PNG pixels a page pixel.</td></tr>
 <tr><td><code>--crop auto|none|&lt;x,y,w,h&gt;</code></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>What every file is cut to.</td></tr>
 <tr><td><code>--limit &lt;n&gt;</code></td><td style="text-align:center">yes</td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>The most instructions a run may execute.</td></tr>
+<tr><td><code>--markdown</code></td><td style="text-align:center">yes</td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>Read the input as a Markdown file whatever its extension, standard input among them: its front matter gives the page, and its body is one Markdown Flow text.</td></tr>
 <tr><td><code>--prompt &lt;request&gt;</code></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>Experimental: ask the AI helper for a script that draws this, and draw it; the script is kept as &lt;name&gt;.napkin.</td></tr>
 <tr><td><code>--helper &lt;command&gt;</code></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>Experimental: the AI helper command --prompt runs: $NAPKIN_SCRIPT_HELPER unless given, else Claude Code.</td></tr>
 <tr><td><code>--page &lt;n&gt;</code></td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center">yes</td><td style="text-align:center"></td><td style="text-align:center"></td><td style="text-align:center"></td><td>Only this page of the book, counting from 1.</td></tr>

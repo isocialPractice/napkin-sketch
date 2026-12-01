@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { COMMAND_HELP, EXIT, runCommand } from '../src/cli/draw.js';
+// Markdown read with marked, as the command line's entry registers it.
+import '../src/markdown/core.js';
 import { DEFAULT_SCRIPT_HELPER_COMMAND } from '../src/core/script/ai-bridge.js';
 import { decodePng, isPng } from '../src/core/graphic-design/index.js';
 import { DIAGNOSTICS, SHAPE_NAMES, VERBS, VERB_CATEGORIES, evaluate } from '../src/core/script/index.js';
@@ -328,6 +330,74 @@ test('check reads and runs a script, writes nothing, and says what it found', as
     assert.equal((await run(dir, ['check', '-'], image)).code, EXIT.script, 'an image the host did not hand over');
     assert.equal((await run(dir, ['check', '-', '--asset', 'logo=logo.png'], image)).code, EXIT.ok, 'and one it did');
     assert.deepEqual(readdirSync(dir).sort(), ['card.napkin', 'logo.png'], 'nothing was written');
+  });
+});
+
+/** notes.md, the Markdown file the API pages draw. */
+const NOTES = readFileSync(join(repoRoot(), 'test', 'markdown', 'notes.md'), 'utf8');
+
+test('draw reads a Markdown file: notes.md to svg and png, named after its stem, its front matter the page', async () => {
+  await inFolder(async (dir) => {
+    writeFileSync(join(dir, 'notes.md'), NOTES);
+    const drawn = await run(dir, ['draw', 'notes.md', '--to', 'svg,png']);
+    assert.deepEqual([drawn.code, drawn.out, drawn.err], [EXIT.ok, 'notes.svg\nnotes.png\n', ''], 'a .md with an error-free body says nothing');
+    const svg = readFileSync(join(dir, 'notes.svg'), 'utf8');
+    assert.match(svg, /<svg[^>]* width="480" height="320"/);
+    assert.match(svg, /fill="#d0d7de"\/>/, 'the heading rule');
+    assert.match(svg, />Acme Corp</);
+    const png = decodePng(new Uint8Array(readFileSync(join(dir, 'notes.png'))));
+    assert.deepEqual([png.width, png.height], [480, 320]);
+    writeFileSync(join(dir, 'brief.markdown'), '## Widgets\n\n- up');
+    const brief = await run(dir, ['draw', 'brief.markdown', '--to', 'pdf,skbk,jsx', '--json']);
+    const report = JSON.parse(brief.out);
+    assert.deepEqual([report.ok, report.files.map((f: { path: string }) => f.path), report.diagnostics], [true, ['brief.pdf', 'brief.skbk', 'brief.jsx'], []], 'every format, and .markdown too');
+    const book = JSON.parse(readFileSync(join(dir, 'brief.skbk'), 'utf8'));
+    assert.equal(book.sketches[0].strokes[0].typeset.flow, 'markdown', 'one Markdown Flow text');
+  });
+});
+
+test('a Markdown file\'s problems are at its own lines: check warns of bad front matter and exits 0, and --strict fails it', async () => {
+  await inFolder(async (dir) => {
+    writeFileSync(join(dir, 'notes.md'), '---\npage: 300 200\ncolour: red\nsize: big\n---\n## Acme Corp\n');
+    const checked = await run(dir, ['check', 'notes.md']);
+    assert.equal(checked.code, EXIT.ok, 'warnings alone');
+    assert.equal(
+      checked.err,
+      [
+        'notes.md:3: warning front-matter-key: `colour` is not a front matter key. The keys are `page`, `background`, `size`, `margin`, `font`.',
+        'notes.md:4: warning front-matter-value: `size: big` is not a text size from 0.13 to 1728 px; 16 is used.',
+        'notes.md: 0 errors, 2 warnings',
+        '',
+      ].join('\n'),
+    );
+    assert.equal((await run(dir, ['check', 'notes.md', '--strict'])).code, EXIT.script);
+    const json = JSON.parse((await run(dir, ['check', 'notes.md', '--json'])).out);
+    assert.deepEqual(json.diagnostics.map((d: { line: number; code: string }) => [d.line, d.code]), [[3, 'front-matter-key'], [4, 'front-matter-value']]);
+    const drawn = await run(dir, ['draw', 'notes.md', '--json']);
+    assert.deepEqual(JSON.parse(drawn.out).diagnostics.map((d: { line: number }) => d.line), [3, 4], 'draw reports them the same');
+    assert.equal((await run(dir, ['draw', 'notes.md', '--strict'])).code, EXIT.script, 'and --strict writes nothing');
+    // What running the script says is at the body's first line.
+    writeFileSync(join(dir, 'long.md'), '---\npage: 300 100\n---\n\n- one\n- two\n- three\n- four\n- five\n- six');
+    const cut = JSON.parse((await run(dir, ['check', 'long.md', '--json', '--limit', '2'])).out);
+    assert.deepEqual(cut.diagnostics.map((d: { line: number; code: string }) => [d.line, d.code]), [[2, 'markdown-overflow'], [4, 'budget-exceeded']]);
+    assert.equal(cut.exitCode, EXIT.script);
+  });
+});
+
+test('--markdown reads any input as a Markdown file, standard input among them; without it, standard input is a script', async () => {
+  await inFolder(async (dir) => {
+    const piped = await run(dir, ['draw', '-', '--markdown', '--to', 'svg'], NOTES);
+    assert.deepEqual([piped.code, piped.out], [EXIT.ok, 'drawing.svg\n']);
+    assert.match(readFileSync(join(dir, 'drawing.svg'), 'utf8'), /width="480" height="320"/);
+    assert.equal((await run(dir, ['check', '-'], '- Widgets up\n')).code, EXIT.script, 'as a script, a list item starts with no verb');
+    assert.equal((await run(dir, ['check', '-', '--markdown'], '- Widgets up\n')).code, EXIT.ok);
+    writeFileSync(join(dir, 'notes.txt'), '# Widgets');
+    assert.equal((await run(dir, ['draw', 'notes.txt', '--markdown'])).out, 'notes.svg\n', 'any extension');
+    const both = await run(dir, ['draw', '--prompt', 'a card', '--markdown']);
+    assert.equal(both.code, EXIT.usage);
+    assert.match(both.err, /--markdown reads the input as a Markdown file, and --prompt has no input/);
+    assert.match(COMMAND_HELP.draw, /--markdown {14}Read the input as a Markdown file/);
+    assert.match(COMMAND_HELP.check, /--markdown {14}Read the input as a Markdown file/);
   });
 });
 

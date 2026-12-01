@@ -143,7 +143,7 @@ export function readMarkdownFile(source: string, options: MarkdownFileOptions = 
     const name = m[1];
     if (!(FRONT_MATTER_KEYS as readonly string[]).includes(name)) {
       const meant = suggest(name, FRONT_MATTER_KEYS);
-      diagnostics.push(at('front-matter-key', `\`${name}\` is not a front matter key${meant ? `; did you mean \`${meant}\`?` : ''} The keys are ${FRONT_MATTER_KEYS.map((key) => `\`${key}\``).join(', ')}.`, n));
+      diagnostics.push(at('front-matter-key', `\`${name}\` is not a front matter key${meant ? `; did you mean \`${meant}\`?` : '.'} The keys are ${FRONT_MATTER_KEYS.map((key) => `\`${key}\``).join(', ')}.`, n));
       continue;
     }
     const key = name as FrontMatterKey;

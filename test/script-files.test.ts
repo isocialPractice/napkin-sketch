@@ -159,6 +159,29 @@ test('drawFile names the book after the file, and reads the links beside the scr
   });
 });
 
+test('drawFile draws a Markdown file: its front matter the page, named after its stem, said at its own lines', async () => {
+  await inFolder(async (dir) => {
+    writeFileSync(join(dir, 'notes.md'), readFileSync(join(resolve('test'), 'markdown', 'notes.md'), 'utf8'));
+    const out = join(dir, 'out');
+    const result = await drawFile(join(dir, 'notes.md'), { out, formats: ['svg', 'png'] });
+    assert.deepEqual([result.ok, result.diagnostics, result.files.map((file) => file.path)], [true, [], [join(out, 'notes.svg'), join(out, 'notes.png')]]);
+    assert.match(readFileSync(join(out, 'notes.svg'), 'utf8'), /width="480" height="320"/);
+    const png = decodePng(new Uint8Array(readFileSync(join(out, 'notes.png'))));
+    assert.deepEqual([png.width, png.height], [480, 320]);
+    // readScript gives the script it becomes; drawToFiles takes the text with `markdown`.
+    const script = await readScript(join(dir, 'notes.md'));
+    assert.match(String(script), /^page 480 320$/m);
+    writeFileSync(join(dir, 'brief.txt'), '---\npages: 200\n---\n# Widgets');
+    const forced = await drawFile(join(dir, 'brief.txt'), { out, markdown: true });
+    assert.deepEqual(forced.diagnostics.map((d) => [d.line, d.code]), [[2, 'front-matter-key']]);
+    assert.deepEqual(forced.files.map((file) => file.path), [join(out, 'brief.svg')]);
+    const strict = await drawToFiles('---\npages: 200\n---\n# Widgets', { out, name: 'strict', markdown: true, strict: true });
+    assert.deepEqual([strict.ok, strict.files], [false, []], 'a warning is reported with strict');
+    assert.equal((await drawFile(join(dir, 'notes.md'), { out, name: 'as-script', markdown: false })).ok, false, 'markdown false reads a .md as a script');
+    await assert.rejects(drawToFiles([{ verb: 'napkin', version: 1 }], { out, markdown: true }), /a Markdown file is text/);
+  });
+});
+
 test('assets and documents are read by name, from paths or as they are given', async () => {
   await inFolder(async (dir) => {
     writeFileSync(join(dir, 'logo.png'), pngBytes());

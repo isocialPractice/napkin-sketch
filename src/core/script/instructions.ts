@@ -1348,7 +1348,10 @@ export type DiagnosticCode =
   | 'clip-open'
   | 'smear-missed'
   | 'liquify-missed'
-  | 'erase-skipped';
+  | 'erase-skipped'
+  | 'front-matter-key'
+  | 'front-matter-value'
+  | 'markdown-overflow';
 
 /** Every diagnostic code, and the level it is reported at. */
 export const DIAGNOSTIC_LEVELS: { readonly [C in DiagnosticCode]: DiagnosticLevel } = {
@@ -1402,6 +1405,9 @@ export const DIAGNOSTIC_LEVELS: { readonly [C in DiagnosticCode]: DiagnosticLeve
   'smear-missed': 'warning',
   'liquify-missed': 'warning',
   'erase-skipped': 'warning',
+  'front-matter-key': 'warning',
+  'front-matter-value': 'warning',
+  'markdown-overflow': 'warning',
 };
 
 /** Something a script did that the reader should know about. */

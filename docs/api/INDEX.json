@@ -87,8 +87,8 @@
       "kind": "verbose",
       "title": "The napkin script language",
       "summary": "Napkin script says what to draw without a pointer. A person or an AI helper writes it as text, one instruction to a line; a program in any language builds the same thing as JSON. Both become one list of instructions, the object form, which is what the rest of the API runs.",
-      "lines": 688,
-      "tokens": 13146
+      "lines": 691,
+      "tokens": 13297
     },
     {
       "path": "docs/api/language/QUICKSTART.md",
@@ -105,8 +105,8 @@
       "kind": "cheatsheet",
       "title": "The napkin script language: cheatsheet",
       "summary": "Reminders for the language: syntax, values, the verbs that shape a script, functions, the budget and every diagnostic code.",
-      "lines": 150,
-      "tokens": 3042
+      "lines": 148,
+      "tokens": 3185
     },
     {
       "path": "docs/api/drawing/README.md",

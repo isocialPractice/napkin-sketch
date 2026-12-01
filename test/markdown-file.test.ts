@@ -1,0 +1,218 @@
+/**
+ * A Markdown file as a drawing (core/script/markdown-file.ts, through
+ * `napkin-sketch/markdown`): front matter read into a page and its edges -
+ * none, a rule with no closing fence, `...`, quotes, units, a comma, an
+ * unknown key, a bad value, a YAML list, a byte order mark, CRLF - the three
+ * layouts and their fit, the file's own line numbers on every diagnostic, the
+ * body drawn exactly as typed, a fixed page's overflow, and the picture's file
+ * drawn to SVG with its heading rule and code panel.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { drawMarkdown, markdownScript, readMarkdownFile } from '../src/markdown/index.js';
+import { evaluate } from '../src/core/script/index.js';
+import { strokeBounds } from '../src/core/bounds.js';
+import { HEADLESS_MEASURE, type TypeMeasure } from '../src/core/type/measure.js';
+import { layoutType } from '../src/core/type/layout.js';
+import type { Stroke } from '../src/core/types.js';
+import { repoRoot } from './helpers/repo-root.js';
+
+const FIXTURES = join(repoRoot(), 'test', 'markdown');
+const NOTES = readFileSync(join(FIXTURES, 'notes.md'), 'utf8');
+
+/** The body of notes.md, as the file has it after its front matter. */
+const NOTES_BODY = '<!-- notes.md -->\n## Acme Corp\n\n- Widgets up\n- Gadgets steady\n\n```python\ndef total(prices):\n    return sum(prices)  # in cents\n```';
+
+/** The text a script draws, and the page it is on. */
+function drawn(script: string): { text: Stroke; page: { width: number; height: number } } {
+  const run = evaluate(script);
+  assert.equal(run.ok, true, JSON.stringify(run.diagnostics));
+  const sketch = run.book.sketches[0];
+  return { text: sketch.strokes.find((stroke) => stroke.tool === 'text')!, page: { width: sketch.width, height: sketch.height } };
+}
+
+/** The codes said, each with its line. */
+function said(diagnostics: ReadonlyArray<{ code: string; line?: number }>): string[] {
+  return diagnostics.map((d) => `${d.line}:${d.code}`);
+}
+
+test("the picture's file: its page and paper from the front matter, its body one area text the page's width less the margins", () => {
+  const made = markdownScript(NOTES);
+  assert.equal(
+    made.script,
+    `napkin 1\npage 480 320\nbackground #ffffff\ntext ${JSON.stringify(NOTES_BODY).replace(/\\u0060/g, '`')} at 40 40 size 16 box 400 markdown\n`,
+  );
+  assert.deepEqual(made.page, { width: 480, height: 320 });
+  assert.equal(made.bodyLine, 5);
+  assert.deepEqual(made.diagnostics, []);
+  const { text, page } = drawn(made.script);
+  assert.equal(text.text, NOTES_BODY);
+  assert.equal(text.typeset?.flow, 'markdown');
+  assert.deepEqual(page, { width: 480, height: 320 });
+});
+
+test("drawMarkdown draws the picture's file as SVG: the heading's rule and the code's rounded panel are there, and nothing is said", () => {
+  const result = drawMarkdown(NOTES);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.diagnostics, []);
+  assert.equal(result.script, markdownScript(NOTES).script);
+  assert.match(result.svg, /<svg[^>]* width="480" height="320"/);
+  assert.match(result.svg, /<rect width="480" height="320" fill="#ffffff"\/>/);
+  assert.match(result.svg, /<path d="M40 [\d.]+L440 [\d.]+L440 [\d.]+L40 [\d.]+Z" fill="#d0d7de"\/>/, 'the rule under Acme Corp, the box\'s width');
+  assert.match(result.svg, /<path d="M40 [^"]*C[^"]*Z" fill="#f6f8fa"\/>/, 'the code on a rounded panel');
+  const shown = /<text [\s\S]*?<\/text>/.exec(result.svg)?.[0] ?? '';
+  assert.match(shown, />Acme Corp</);
+  assert.doesNotMatch(shown, /notes\.md|&lt;!--/, 'the comment shows nothing; only the kept source holds it');
+});
+
+test('a page width alone fits the height to the text; no page fits both, around point type that keeps the file\'s newlines', () => {
+  const wide = markdownScript(NOTES.replace('page: 480 320', 'page: 480'));
+  const { text } = drawn(wide.script);
+  const bounds = strokeBounds(text, HEADLESS_MEASURE)!;
+  assert.equal(wide.page.width, 480);
+  assert.equal(wide.page.height, Math.ceil(bounds.maxY + 40), 'the margin below the text');
+  assert.match(wide.script, / box 400 markdown$/m);
+
+  const loose = markdownScript(NOTES_BODY);
+  assert.doesNotMatch(loose.script, / box /, 'point type');
+  assert.doesNotMatch(loose.script, /^background /m, 'the page keeps its own paper');
+  const point = drawn(loose.script);
+  const reach = strokeBounds(point.text, HEADLESS_MEASURE)!;
+  assert.equal(reach.minX, 40);
+  assert.equal(reach.minY, 40);
+  assert.deepEqual(loose.page, { width: Math.ceil(reach.maxX + 40), height: Math.ceil(reach.maxY + 40) });
+  assert.deepEqual(point.page, loose.page);
+
+  // Only the file's newlines break a line: a single newline is a break, and a long line stays one line.
+  const lines = markdownScript(`line one\nline two\n\n${'Widgets and Gadgets '.repeat(20).trim()}`);
+  const set = layoutType(drawn(lines.script).text);
+  assert.equal(set.lines.length, 3);
+  assert.ok(lines.page.width > 1500, `a long line makes a wide page: ${lines.page.width}`);
+  assert.deepEqual(markdownScript('').page, { width: 80, height: 80 }, 'an empty file is its margins');
+});
+
+test('front matter is a fence on the first line and one after it, else the file is all body', () => {
+  const none = readMarkdownFile('## Acme Corp\n\nWidgets\n\n\n');
+  assert.deepEqual([none.body, none.bodyLine, none.page, none.background, none.size, none.margin, none.font], ['## Acme Corp\n\nWidgets', 1, null, null, 16, 40, null]);
+  const rule = readMarkdownFile('---\nWidgets: up\n');
+  assert.equal(rule.body, '---\nWidgets: up', 'a rule with no closing fence is body');
+  assert.equal(rule.page, null);
+  assert.deepEqual(rule.diagnostics, []);
+  const dots = readMarkdownFile('---\npage: 300 200\n...\nGadgets');
+  assert.deepEqual([dots.page, dots.body, dots.bodyLine], [{ width: 300, height: 200 }, 'Gadgets', 4]);
+  const later = readMarkdownFile('Intro\n---\npage: 300 200\n---\n');
+  assert.equal(later.page, null, 'a fence that is not the first line opens nothing');
+  const bom = readMarkdownFile('\uFEFF---\npage: 100 50\n---\nWidgets');
+  assert.deepEqual([bom.page, bom.body], [{ width: 100, height: 50 }, 'Widgets']);
+  const crlf = readMarkdownFile('---\r\npage: 100 50\r\nfont: Georgia\r\n---\r\n# Acme\r\n\r\nWidgets\r\n');
+  assert.deepEqual([crlf.page, crlf.font, crlf.body, crlf.bodyLine], [{ width: 100, height: 50 }, 'Georgia', '# Acme\n\nWidgets', 5]);
+});
+
+test('values: quoted or not, a color unquoted, units and a comma, and a comment after a space', () => {
+  const read = (lines: string) => readMarkdownFile(`---\n${lines}\n---\nbody`);
+  assert.equal(read('background: #ffffff').background, '#ffffff', 'unquoted, a color, where YAML reads a comment');
+  assert.equal(read("background: '#fff'").background, '#fff');
+  assert.equal(read('background: "rgb(255 255 255)"').background, 'rgb(255 255 255)');
+  assert.equal(read('background: white # paper').background, 'white');
+  assert.equal(read('background: none').background, 'none');
+  assert.deepEqual(read('page: 6in 4in').page, { width: 576, height: 384 });
+  assert.deepEqual(read('page: 480, 320').page, { width: 480, height: 320 });
+  assert.deepEqual(read('page: 480').page, { width: 480, height: null });
+  assert.equal(read('size: 12pt').size, 16);
+  assert.equal(read('margin: 0.5in').margin, 48);
+  assert.equal(read('margin: 0').margin, 0);
+  assert.equal(read('font: "Courier New"').font, 'Courier New');
+  const quiet = read('# a comment\n\npage: 480 320');
+  assert.deepEqual([quiet.page, quiet.diagnostics], [{ width: 480, height: 320 }, []], 'blank and comment lines are passed over');
+  assert.deepEqual(readMarkdownFile('body', { size: 20, margin: 10 }).size, 20, 'the caller\'s defaults');
+  assert.deepEqual(readMarkdownFile('body', { size: 20, margin: 10 }).margin, 10);
+});
+
+test('what the front matter cannot use is a warning at its line, and the file still draws', () => {
+  const file = [
+    '---',
+    'pages: 480',
+    'colour: red',
+    'tags:',
+    '  - widgets',
+    'page: wide',
+    'background: paper',
+    'size: 0',
+    'margin: -4',
+    'font:',
+    'page: 300 200',
+    'page: 320 200',
+    '---',
+    'Widgets',
+  ].join('\n');
+  const read = readMarkdownFile(file);
+  assert.deepEqual(said(read.diagnostics), [
+    '2:front-matter-key',
+    '3:front-matter-key',
+    '4:front-matter-key',
+    '5:front-matter-key',
+    '6:front-matter-value',
+    '7:front-matter-value',
+    '8:front-matter-value',
+    '9:front-matter-value',
+    '10:front-matter-value',
+    '11:front-matter-key',
+    '12:front-matter-key',
+  ]);
+  assert.ok(read.diagnostics.every((d) => d.level === 'warning'));
+  assert.match(read.diagnostics[0].message, /did you mean `page`\?/);
+  assert.match(read.diagnostics[3].message, /`- widgets` is not one/);
+  assert.match(read.diagnostics[9].message, /after line 6; this one is used/, 'a page that did not read was still given');
+  assert.match(read.diagnostics[10].message, /after line 11; this one is used/);
+  assert.deepEqual([read.page, read.background, read.size, read.margin, read.font], [{ width: 320, height: 200 }, null, 16, 40, null], 'what did not read keeps its default');
+  const drawnFile = drawMarkdown(file);
+  assert.equal(drawnFile.ok, true);
+  assert.deepEqual(said(drawnFile.diagnostics), said(read.diagnostics), 'drawn, the same warnings and nothing more');
+  assert.match(drawnFile.svg, /width="320" height="200"/);
+});
+
+test("what running the script says is at the body's first line, after the front matter's", () => {
+  const result = drawMarkdown('---\npage: 300 200\ncolour: red\n---\n\nWidgets', { limits: { instructions: 2 } });
+  assert.equal(result.ok, false);
+  assert.deepEqual(said(result.diagnostics), ['3:front-matter-key', '5:budget-exceeded']);
+  assert.equal(result.diagnostics[1].column, undefined);
+  assert.match(result.svg, /^<\?xml/, 'an SVG all the same');
+});
+
+test('a margin with no room across a fixed width falls back, and a fixed page cut short says so at its line', () => {
+  const narrow = markdownScript('---\npage: 60\nmargin: 30\n---\nWidgets');
+  assert.deepEqual(said(narrow.diagnostics), ['3:front-matter-value']);
+  assert.match(narrow.script, /at 0 0 size 16 box 60 markdown/, 'the default leaves none either, so none');
+  const fits = markdownScript('---\npage: 200\nmargin: 120\n---\nWidgets');
+  assert.match(fits.script, /at 40 40 size 16 box 120 markdown/, 'the default fits, so the default');
+
+  const long = Array.from({ length: 30 }, (_, i) => `- Widget ${i + 1}`).join('\n');
+  const cut = markdownScript(`---\nbackground: white\npage: 300 200\n---\n${long}`);
+  assert.deepEqual(said(cut.diagnostics), ['3:markdown-overflow']);
+  assert.match(cut.diagnostics[0].message, /past the bottom of the 300 x 200 page/);
+  assert.match(cut.diagnostics[0].message, /`page: 300` alone/);
+  assert.deepEqual(cut.page, { width: 300, height: 200 }, 'the page stays as given');
+  assert.deepEqual(markdownScript(`---\npage: 300\n---\n${long}`).diagnostics, [], 'a width alone fits it');
+  assert.deepEqual(markdownScript('---\npage: 300 200\n---\nWidgets').diagnostics, []);
+});
+
+test('the body is drawn exactly as typed: quotes, backslashes and tabs; a font comes before the text', () => {
+  const body = 'Say "hi" to C:\\Users\\demo-user\\notes\n\n```\nindented\twith a tab "and quotes" \\n not a newline\n```';
+  const made = markdownScript(`---\nfont: Georgia\nbackground: none\n---\n${body}`);
+  assert.match(made.script, /^font "Georgia"\ntext /m);
+  assert.match(made.script, /^background none$/m);
+  const { text } = drawn(made.script);
+  assert.equal(text.text, body);
+  assert.equal(text.fontFamily, 'Georgia');
+});
+
+test('the fit measures with the measure given', () => {
+  const wide: TypeMeasure = { ...HEADLESS_MEASURE, id: 'twice', width: (text, font) => 2 * HEADLESS_MEASURE.width(text, font) };
+  const built = markdownScript('Widgets and Gadgets');
+  const twice = markdownScript('Widgets and Gadgets', { measure: wide });
+  assert.ok(twice.page.width - 80 > 1.9 * (built.page.width - 80), `${twice.page.width} against ${built.page.width}`);
+  assert.equal(twice.page.height, built.page.height);
+});

@@ -393,6 +393,25 @@ test('the barrel exports Clean Language Accents, and napkin-sketch/markdown give
   assert.equal(markdown.accentLanguagesInstalled().length, 36);
 });
 
+test('napkin-sketch/markdown draws a whole Markdown file: drawMarkdown, markdownScript and readMarkdownFile, there alone', async () => {
+  const entry = exportsOf('src/markdown/index.ts');
+  for (const name of ['drawMarkdown', 'markdownScript', 'readMarkdownFile']) {
+    assert.ok(entry.values.includes(name), `the subpath exports ${name}`);
+    assert.ok(!exportsOf('src/api/index.ts').values.includes(name), `and the barrel does not: ${name} needs marked's lexer to draw`);
+  }
+  for (const name of ['MarkdownFile', 'MarkdownFileOptions', 'MarkdownScript']) assert.ok(entry.types.includes(name), `and the type ${name}`);
+  const markdown = await import('../src/markdown/index.js');
+  const notes = '---\npage: 480 320\nbackground: "#ffffff"\n---\n## Acme Corp\n\n- Widgets up';
+  const drawn = markdown.drawMarkdown(notes);
+  assert.deepEqual([drawn.ok, drawn.diagnostics], [true, []]);
+  assert.match(drawn.svg, /width="480" height="320"/);
+  assert.equal(drawn.script, markdown.markdownScript(notes).script);
+  assert.deepEqual(markdown.readMarkdownFile(notes).page, { width: 480, height: 320 });
+  // The call the quickstart makes, as it makes it: a file read as text.
+  const svg = markdown.drawMarkdown(readFileSync(join(ROOT, 'test', 'markdown', 'notes.md'), 'utf8')).svg;
+  assert.match(svg, />Acme Corp</);
+});
+
 test('the barrel exports Composition Styles, which restyle a page and a composition alike', () => {
   const now = exportsOf('src/api/index.ts');
   const values = [

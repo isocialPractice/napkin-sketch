@@ -12,6 +12,7 @@ Reminders for the language: syntax, values, the verbs that shape a script, funct
 | `line 0 0 10 10; line 10 10 20 0`, `color #1f2328 width 3` | One instruction a line - the verb, then its arguments - or several with `;` between; paint verbs share a line, nothing else does. |
 | `group "Figure" { ... }` | A block, for `group`, `clip`, `define`, `repeat`, `wipe`, `stack` and `path`. |
 | `# a comment`, `RECT` | `#` and a space comments to the end of the line (`#note` with no space is read as an argument); verbs, keywords and choices ignore case. |
+| `parseScript(text)`, `validateScript(json)`; `formatScript(script)`, `formatDiagnostic(d, 'card.napkin')` | In code: `{ ok, script, diagnostics }` from text or the object form (`{ fragment }` for a piece of one), never throwing; the script as canonical text, and a diagnostic as `card.napkin:3:1: error unknown-verb: ...` |
 
 ## Values
 
@@ -79,12 +80,6 @@ Reminders for the language: syntax, values, the verbs that shape a script, funct
 | `depth` | 64 | Blocks open at once: groups and clips, placed definitions, repeats, wipes and stacks |
 <!-- limits:end -->
 
-## In code
-
-| Call | Gives |
-| --- | --- |
-| `parseScript(text)`, `validateScript(json)`; `formatScript(script)`, `formatDiagnostic(d, 'card.napkin')` | `{ ok, script, diagnostics }` from text or the object form (`{ fragment }` for a piece of one), never throwing; the script as canonical text, and a diagnostic as `card.napkin:3:1: error unknown-verb: ...` |
-
 ## Diagnostic codes
 
 <!-- diagnostics:start -->
@@ -140,6 +135,9 @@ Reminders for the language: syntax, values, the verbs that shape a script, funct
 | `smear-missed` | warning | A smear reaches no pencil mark drawn so far, so it spreads nothing. |
 | `liquify-missed` | warning | A warp, twirl, pucker or bloat reaches no mark it bends drawn so far, so it bends nothing. |
 | `erase-skipped` | warning | An eraser line reaches text or a picture, which it cannot cut, and passes over it. |
+| `front-matter-key` | warning | A Markdown file's front matter has a key it does not take, a key given twice, or a line that is not key: value, such as a YAML list; the line is passed over, or the last one given used. |
+| `front-matter-value` | warning | A Markdown file's front matter value does not read - a page, a color, a size, a margin or a font - or a margin leaves no room across the page; the default is used. |
+| `markdown-overflow` | warning | A Markdown file's text runs past the bottom of the page its front matter fixes, which cuts it there; a page width alone fits the height to the text. |
 <!-- diagnostics:end -->
 
 ## Common mistakes

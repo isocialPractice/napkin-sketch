@@ -537,6 +537,9 @@ card.napkin.json[1][0]: error expected-length: `x` of `rect` at [1][0]: `ten` is
 <tr><td><code>smear-missed</code></td><td>warning</td><td>A smear reaches no pencil mark drawn so far, so it spreads nothing.</td></tr>
 <tr><td><code>liquify-missed</code></td><td>warning</td><td>A warp, twirl, pucker or bloat reaches no mark it bends drawn so far, so it bends nothing.</td></tr>
 <tr><td><code>erase-skipped</code></td><td>warning</td><td>An eraser line reaches text or a picture, which it cannot cut, and passes over it.</td></tr>
+<tr><td><code>front-matter-key</code></td><td>warning</td><td>A Markdown file's front matter has a key it does not take, a key given twice, or a line that is not key: value, such as a YAML list; the line is passed over, or the last one given used.</td></tr>
+<tr><td><code>front-matter-value</code></td><td>warning</td><td>A Markdown file's front matter value does not read - a page, a color, a size, a margin or a font - or a margin leaves no room across the page; the default is used.</td></tr>
+<tr><td><code>markdown-overflow</code></td><td>warning</td><td>A Markdown file's text runs past the bottom of the page its front matter fixes, which cuts it there; a page width alone fits the height to the text.</td></tr>
 </tbody></table></div>
 <h3 id="functions">Functions<a class="anchor" href="#functions" aria-label="Link to this section">#</a></h3>
 <p>Exported from <code>@isocialpractice/napkin-sketch</code>, the package's browser-safe entry, and DOM-free;

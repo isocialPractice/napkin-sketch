@@ -1084,3 +1084,6 @@ An expression in parentheses can call these:
 | `smear-missed` | warning | A smear reaches no pencil mark drawn so far, so it spreads nothing. |
 | `liquify-missed` | warning | A warp, twirl, pucker or bloat reaches no mark it bends drawn so far, so it bends nothing. |
 | `erase-skipped` | warning | An eraser line reaches text or a picture, which it cannot cut, and passes over it. |
+| `front-matter-key` | warning | A Markdown file's front matter has a key it does not take, a key given twice, or a line that is not key: value, such as a YAML list; the line is passed over, or the last one given used. |
+| `front-matter-value` | warning | A Markdown file's front matter value does not read - a page, a color, a size, a margin or a font - or a margin leaves no room across the page; the default is used. |
+| `markdown-overflow` | warning | A Markdown file's text runs past the bottom of the page its front matter fixes, which cuts it there; a page width alone fits the height to the text. |

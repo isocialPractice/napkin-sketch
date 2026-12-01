@@ -41,7 +41,7 @@
 <article class="content">
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../index.html">Docs</a> <span class="sep">/</span> <a href="../index.html">Drawing from a script</a> <span class="sep">/</span> <a href="index.html">The napkin script language</a> <span class="sep">/</span> <span aria-current="page">Cheatsheet</span></nav>
 <h1 id="the-napkin-script-language-cheatsheet">The napkin script language: cheatsheet<a class="anchor" href="#the-napkin-script-language-cheatsheet" aria-label="Link to this section">#</a></h1>
-<details class="toc" open><summary>On this page</summary><ul><li><a href="#syntax">Syntax</a></li><li><a href="#values">Values</a></li><li><a href="#the-verbs-that-shape-a-script">The verbs that shape a script</a></li><li><a href="#functions">Functions</a></li><li><a href="#the-budget">The budget</a></li><li><a href="#in-code">In code</a></li><li><a href="#diagnostic-codes">Diagnostic codes</a></li><li><a href="#common-mistakes">Common mistakes</a></li></ul></details>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#syntax">Syntax</a></li><li><a href="#values">Values</a></li><li><a href="#the-verbs-that-shape-a-script">The verbs that shape a script</a></li><li><a href="#functions">Functions</a></li><li><a href="#the-budget">The budget</a></li><li><a href="#diagnostic-codes">Diagnostic codes</a></li><li><a href="#common-mistakes">Common mistakes</a></li></ul></details>
 <p><a href="../index.html">API hub</a> · <a href="index.html">Reference</a> · <a href="quickstart.html">Quickstart</a> · <strong>Cheatsheet</strong></p>
 <p>Reminders for the language: syntax, values, the verbs that shape a script, functions, the budget and every diagnostic code.</p>
 <h2 id="syntax">Syntax<a class="anchor" href="#syntax" aria-label="Link to this section">#</a></h2>
@@ -52,6 +52,7 @@
 <tr><td><code>line 0 0 10 10; line 10 10 20 0</code>, <code>color #1f2328 width 3</code></td><td>One instruction a line - the verb, then its arguments - or several with <code>;</code> between; paint verbs share a line, nothing else does.</td></tr>
 <tr><td><code>group &quot;Figure&quot; { ... }</code></td><td>A block, for <code>group</code>, <code>clip</code>, <code>define</code>, <code>repeat</code>, <code>wipe</code>, <code>stack</code> and <code>path</code>.</td></tr>
 <tr><td><code># a comment</code>, <code>RECT</code></td><td><code>#</code> and a space comments to the end of the line (<code>#note</code> with no space is read as an argument); verbs, keywords and choices ignore case.</td></tr>
+<tr><td><code>parseScript(text)</code>, <code>validateScript(json)</code>; <code>formatScript(script)</code>, <code>formatDiagnostic(d, 'card.napkin')</code></td><td>In code: <code>{ ok, script, diagnostics }</code> from text or the object form (<code>{ fragment }</code> for a piece of one), never throwing; the script as canonical text, and a diagnostic as <code>card.napkin:3:1: error unknown-verb: ...</code></td></tr>
 </tbody></table></div>
 <h2 id="values">Values<a class="anchor" href="#values" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
@@ -114,12 +115,6 @@
 <tr><td><code>points</code></td><td>1,000,000</td><td>Points sampled from those anchors for the canvas to paint</td></tr>
 <tr><td><code>depth</code></td><td>64</td><td>Blocks open at once: groups and clips, placed definitions, repeats, wipes and stacks</td></tr>
 </tbody></table></div>
-<h2 id="in-code">In code<a class="anchor" href="#in-code" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap"><table>
-<thead><tr><th>Call</th><th>Gives</th></tr></thead>
-<tbody>
-<tr><td><code>parseScript(text)</code>, <code>validateScript(json)</code>; <code>formatScript(script)</code>, <code>formatDiagnostic(d, 'card.napkin')</code></td><td><code>{ ok, script, diagnostics }</code> from text or the object form (<code>{ fragment }</code> for a piece of one), never throwing; the script as canonical text, and a diagnostic as <code>card.napkin:3:1: error unknown-verb: ...</code></td></tr>
-</tbody></table></div>
 <h2 id="diagnostic-codes">Diagnostic codes<a class="anchor" href="#diagnostic-codes" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Code</th><th>Level</th><th>Meaning</th></tr></thead>
@@ -174,6 +169,9 @@
 <tr><td><code>smear-missed</code></td><td>warning</td><td>A smear reaches no pencil mark drawn so far, so it spreads nothing.</td></tr>
 <tr><td><code>liquify-missed</code></td><td>warning</td><td>A warp, twirl, pucker or bloat reaches no mark it bends drawn so far, so it bends nothing.</td></tr>
 <tr><td><code>erase-skipped</code></td><td>warning</td><td>An eraser line reaches text or a picture, which it cannot cut, and passes over it.</td></tr>
+<tr><td><code>front-matter-key</code></td><td>warning</td><td>A Markdown file's front matter has a key it does not take, a key given twice, or a line that is not key: value, such as a YAML list; the line is passed over, or the last one given used.</td></tr>
+<tr><td><code>front-matter-value</code></td><td>warning</td><td>A Markdown file's front matter value does not read - a page, a color, a size, a margin or a font - or a margin leaves no room across the page; the default is used.</td></tr>
+<tr><td><code>markdown-overflow</code></td><td>warning</td><td>A Markdown file's text runs past the bottom of the page its front matter fixes, which cuts it there; a page width alone fits the height to the text.</td></tr>
 </tbody></table></div>
 <h2 id="common-mistakes">Common mistakes<a class="anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>

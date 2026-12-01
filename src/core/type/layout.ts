@@ -1081,7 +1081,12 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
     }
   }
   // A rule across its paragraph's line, at its middle: to the frame's side, or as far as the widest line - ten ems at least.
-  const widest = placed.length > 0 ? Math.max(...placed.map((line) => line.start + line.width)) : at.a;
+  // A panel's line reaches past its end by the pad, as the panel does.
+  const reachOf = (line: Placed): number => {
+    const para = paras[line.paragraph];
+    return line.start + line.width + (para.shade && para.panel ? para.panel.pad : 0);
+  };
+  const widest = placed.length > 0 ? Math.max(...placed.map(reachOf)) : at.a;
   for (let p = 0; p < paras.length; p++) {
     const color = paras[p].rule;
     if (!color) continue;

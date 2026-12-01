@@ -1382,6 +1382,9 @@
     { "code": "clip-open", "level": "warning", "summary": "A clip block drew no closed shape to clip with, so it is a plain group." },
     { "code": "smear-missed", "level": "warning", "summary": "A smear reaches no pencil mark drawn so far, so it spreads nothing." },
     { "code": "liquify-missed", "level": "warning", "summary": "A warp, twirl, pucker or bloat reaches no mark it bends drawn so far, so it bends nothing." },
-    { "code": "erase-skipped", "level": "warning", "summary": "An eraser line reaches text or a picture, which it cannot cut, and passes over it." }
+    { "code": "erase-skipped", "level": "warning", "summary": "An eraser line reaches text or a picture, which it cannot cut, and passes over it." },
+    { "code": "front-matter-key", "level": "warning", "summary": "A Markdown file's front matter has a key it does not take, a key given twice, or a line that is not key: value, such as a YAML list; the line is passed over, or the last one given used." },
+    { "code": "front-matter-value", "level": "warning", "summary": "A Markdown file's front matter value does not read - a page, a color, a size, a margin or a font - or a margin leaves no room across the page; the default is used." },
+    { "code": "markdown-overflow", "level": "warning", "summary": "A Markdown file's text runs past the bottom of the page its front matter fixes, which cuts it there; a page width alone fits the height to the text." }
   ]
 }

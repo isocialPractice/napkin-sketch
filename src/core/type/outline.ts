@@ -21,7 +21,7 @@
 
 import { sampleVectorPathPoints } from '../../sharpen/geometry.js';
 import type { Stroke, VectorAnchor } from '../types.js';
-import { SMALL_CAPS_SIZE, type TypeGlyph, type TypeLayout } from './layout.js';
+import { highlightAnchors, SMALL_CAPS_SIZE, type TypeGlyph, type TypeLayout } from './layout.js';
 import { faceStyle, type TypeFont, type TypeMeasure } from './measure.js';
 import { glyphOutline, isSfntProblem, openSfnt, sfntFaceNames, type GlyphOutline, type SfntFace, type SfntProblem } from './sfnt.js';
 
@@ -360,7 +360,7 @@ export function outlineText(stroke: Stroke, layout: TypeLayout, faces: OutlineFa
     marks.push({ kind: 'frame', label: 'Frame', mark });
   }
   for (const highlight of layout.highlights) {
-    const anchors = highlight.corners.map((p) => ({ p: { x: p.x, y: p.y } }));
+    const anchors = highlightAnchors(highlight);
     marks.push({ kind: 'highlight', label: highlight.kind === 'shade' ? 'Shade' : 'Highlight', mark: filledMark(stroke, anchors, highlight.color) });
   }
   for (const glyph of layout.glyphs) {

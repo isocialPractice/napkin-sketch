@@ -12,6 +12,10 @@
  * the rendered text - the heading's size, the list's bullets - its Markdown
  * gone; undo brings the Markdown back. Turned on again from the menu, a plain
  * text's characters become its Markdown.
+ *
+ * The heading has a rule under it. A fenced code block typed into a new text
+ * sits on one panel, rounded: the canvas shows the paper at its corner and the
+ * panel's shade down its side.
  */
 import { launch, connect, sleep, checker, stop } from './cdp.mjs';
 
@@ -175,6 +179,7 @@ try {
   await io.key('Escape');
   t = await io.type(id);
   c.eq('Escape puts the text down, every block rendered', t.shown, 'Title\none\ntwo');
+  c.ok('the heading has its rule under it', t.shades.includes('#d0d7de'), JSON.stringify(t.shades));
   c.ok('and the text is left selected', (await io.selected()).includes(id));
 
   // ---- Turned off: the rendered text stays --------------------------------------------------------------
@@ -205,6 +210,39 @@ try {
   c.ok('turning it on asks nothing', !(await io.dialogShown()));
   t = await io.type(id);
   deep('the plain text is Markdown Flow again, its characters its Markdown', [t.typeset?.flow, t.text], ['markdown', 'Title\none\ntwo']);
+
+  // ---- A code block: one panel, rounded on the canvas --------------------------------------------------------
+  await io.tool('tool-text');
+  await io.click(io.at(0.3, 0.7));
+  await sleep(200);
+  await io.typeText('```\nWidgets\n```');
+  const codeId = (await io.editor()).id;
+  await io.key('Escape');
+  await io.tool('tool-select');
+  await io.click(io.at(0.95, 0.95));
+  t = await io.type(codeId);
+  c.eq('the fenced block renders as its code', t?.shown, 'Widgets');
+  c.eq('on one panel', t?.panels?.length, 1);
+  const panel = t.panels[0];
+  c.ok('its corners rounded by the theme\'s share of the text\'s size', Math.abs(panel.radius - 0.4 * t.fontSize) < 1e-6, JSON.stringify({ radius: panel.radius, fontSize: t.fontSize }));
+  const [x0, y0] = [panel.corners[0].x, panel.corners[0].y];
+  const y1 = panel.corners[3].y;
+  const inset = panel.radius * 0.15;
+  /** The canvas's colour under a page point, as #rrggbb. */
+  const pixel = async (x, y) => {
+    const p = await io.client(x, y);
+    return page.evalIn(`
+      const cv = document.getElementById('canvas');
+      const r = cv.getBoundingClientRect();
+      const k = cv.width / r.width;
+      const d = cv.getContext('2d').getImageData(Math.round((${p.x} - r.left) * k), Math.round((${p.y} - r.top) * k), 1, 1).data;
+      return '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');`);
+  };
+  const paper = await pixel(x0 + inset, y0 - 6);
+  const corner = await pixel(x0 + inset, y0 + inset);
+  const side = await pixel(x0 + inset, (y0 + y1) / 2);
+  c.eq('the panel\'s side is its shade', side, panel.color);
+  c.ok('its corner is cut: the paper shows there', corner === paper && corner !== side, JSON.stringify({ corner, paper, side }));
 
   const errors = await page.evalIn('return window.__errors;');
   deep('no errors on the page', errors, []);

@@ -41,7 +41,7 @@
  */
 
 import { curvatureAtLength, lengthTable, pointAtLength, tangentAtLength, type Vec } from '../arc-length.js';
-import { sampleOutline } from '../path-data.js';
+import { KAPPA, sampleOutline } from '../path-data.js';
 import type { Stroke, VectorAnchor } from '../types.js';
 import { accentShown } from './accents.js';
 import { hyphenationPoints, ILLUSTRATOR_LIMITS } from './hyphenate.js';
@@ -152,6 +152,35 @@ export interface TypeHighlight {
   kind: 'highlight' | 'shade';
   corners: [Vec, Vec, Vec, Vec];
   color: string;
+  /** Its corners rounded this far, a code block's panel; square without it. Draw it by {@link highlightAnchors}. */
+  radius?: number;
+}
+
+/**
+ * A highlight's outline, as a closed path's anchors: its four corners, or,
+ * with a radius, each corner rounded by a quarter of an ellipse - a circle's
+ * on a square-on page - the radius held to half the shorter side. Every
+ * writer draws a highlight by these, so a panel is rounded in each alike.
+ */
+export function highlightAnchors(highlight: TypeHighlight): VectorAnchor[] {
+  const c = highlight.corners;
+  const side = (a: Vec, b: Vec): number => Math.hypot(b.x - a.x, b.y - a.y);
+  const r = Math.min(highlight.radius ?? 0, side(c[0], c[1]) / 2, side(c[0], c[3]) / 2);
+  if (!(r > 1e-6)) return c.map((p) => ({ p: { x: p.x, y: p.y } }));
+  const toward = (from: Vec, to: Vec): Vec => {
+    const length = side(from, to);
+    return { x: from.x + ((to.x - from.x) / length) * r, y: from.y + ((to.y - from.y) / length) * r };
+  };
+  const handle = (from: Vec, corner: Vec): Vec => ({ x: from.x + (corner.x - from.x) * KAPPA, y: from.y + (corner.y - from.y) * KAPPA });
+  const out: VectorAnchor[] = [];
+  for (let k = 0; k < 4; k++) {
+    const corner = c[k];
+    // Into the corner along the side from the one before, then out along the side to the next.
+    const into = toward(corner, c[(k + 3) % 4]);
+    const away = toward(corner, c[(k + 1) % 4]);
+    out.push({ p: into, hOut: handle(into, corner) }, { p: away, hIn: handle(away, corner) });
+  }
+  return out;
 }
 
 /** A list paragraph's bullet or number, set before its first line. */
@@ -858,7 +887,11 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
   const reaching: Vec[] = [];
   let overset = false;
   let previous: number | null = null;
-  let gap = 0;
+  // The room a panel's pad and a rule below take, and the first of it: a panel's pad, when the text opens with one.
+  const extra = panelEnds(paras);
+  let gap = extra.before[0] ?? 0;
+  // Where the next line's top may start at the highest: below a panel or a rule, and the spaces after it.
+  let floor = -Infinity;
 
   const sizes: number[] = [];
   for (let p = 0; p < ranges.length && !overset; p++) {
@@ -868,20 +901,23 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
     const empty = emptyMetrics(attrsAt(segments, base, range.start), measure, axes.vertical);
     sizes[p] = items[0]?.attrs.fontSize ?? empty.attrs.fontSize;
     const listIn = para.list ? para.list.level * LIST_INDENT * sizes[p] : 0;
+    // A panel's lines stand in from its sides by its pad.
+    const inPanel = para.shade && para.panel ? para.panel.pad : 0;
+    const rightIn = para.rightIndent + inPanel;
     let pos = 0;
     let first = true;
     let hyphens = 0;
     while (first || pos < items.length) {
-      const lead = (first ? para.firstIndent : 0) + para.leftIndent + listIn;
+      const lead = (first ? para.firstIndent : 0) + para.leftIndent + listIn + inPanel;
       // The line's metrics guessed from its first character, then made what it holds; it drops past bands with no room.
       let guess = lineMetrics(items.slice(pos, pos + 1), empty);
       let drop = 0;
       let found: LineFit | null = null;
       for (let tries = 0; tries < MAX_TRIES && !found; tries++) {
-        const c: number = (previous === null ? top + guess.ascent : previous + guess.leading + gap) + drop;
+        const c: number = (previous === null ? top + gap + guess.ascent : Math.max(previous + guess.leading + gap, floor + guess.ascent)) + drop;
         if (c + guess.descent > bottom + 1e-6) break;
         const span = spanOf(c - guess.ascent, c + guess.descent);
-        const room = span ? span[1] - span[0] - lead - para.rightIndent : 0;
+        const room = span ? span[1] - span[0] - lead - rightIn : 0;
         const least = items[pos] ? items[pos].raw * items[pos].hs : 0;
         if (!span || room <= 0 || (!sides && room < least - 1e-9)) {
           drop += Math.max(1, guess.leading / 4);
@@ -895,7 +931,7 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
           continue;
         }
         // The first line's top is the frame's or the anchor's, exactly.
-        found = { c, top: previous === null ? top + drop : c - guess.ascent, span, end: fill.end, hyphen: fill.hyphen, metrics: guess };
+        found = { c, top: previous === null ? top + gap + drop : c - guess.ascent, span, end: fill.end, hyphen: fill.hyphen, metrics: guess };
       }
       if (!found) {
         overset = true;
@@ -911,11 +947,11 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
       let spread = { word: 0, letter: 0 };
       if (area) {
         const left = line.span[0] + lead;
-        const right = line.span[1] - para.rightIndent;
+        const right = line.span[1] - rightIn;
         start = para.align === 'center' ? (left + right - length) / 2 : para.align === 'right' ? right - length : left;
         if (para.align === 'justify' && !last) spread = justify(all, right - left - length);
       } else {
-        start = para.align === 'center' ? at.a + (lead - para.rightIndent - length) / 2 : para.align === 'right' ? at.a - para.rightIndent - length : at.a + lead;
+        start = para.align === 'center' ? at.a + (lead - rightIn - length) / 2 : para.align === 'right' ? at.a - rightIn - length : at.a + lead;
       }
       const lineIndex = lines.length;
       const shown = shownCount(all);
@@ -976,17 +1012,23 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
       }
       previous = line.c;
       gap = 0;
+      floor = -Infinity;
       hyphens = line.hyphen ? hyphens + 1 : 0;
       pos = line.end;
       first = false;
     }
-    // The space after this paragraph and before the next.
-    if (p + 1 < ranges.length) gap = para.spaceAfter + paras[p + 1].spaceBefore;
+    // The space after this paragraph and before the next; past a panel's pad or a rule's room, from its line's box.
+    if (p + 1 < ranges.length) {
+      gap = para.spaceAfter + paras[p + 1].spaceBefore;
+      const room = extra.after[p] + extra.before[p + 1];
+      const end = placed[placed.length - 1];
+      floor = room > 0 && end && end.paragraph === p ? boxBottom(end) + room + gap : -Infinity;
+    }
   }
 
   // Under the highlights: shades behind whole paragraphs - a run of paragraphs in one shade with no space between
-  // them as one - across the frame's inside or the lines' own reach; then a quote's bars down its paragraphs' left,
-  // and rules across.
+  // them as one - across the frame's inside or the lines' own reach, or as a panel padded round its lines; then a
+  // quote's bars down its paragraphs' left, and rules across and below.
   const shades: TypeHighlight[] = [];
   const insideSpan: [number, number] | null = sides ?? (rings.length > 0 ? [Math.min(...rings.flat().map((q) => q.a)) + inset, Math.max(...rings.flat().map((q) => q.a)) - inset] : null);
   const quad = (along0: number, along1: number, across0: number, across1: number, color: string): TypeHighlight => ({
@@ -999,13 +1041,25 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
     const shade = paras[p].shade;
     if (!shade) continue;
     let q = p;
-    while (q + 1 < paras.length && paras[q + 1].shade === shade && paras[q].spaceAfter + paras[q + 1].spaceBefore === 0) q++;
+    while (sameShade(paras, q, q + 1)) q++;
     const own = linesOf(p, q);
+    const panel = paras[p].panel;
+    const from = paras[p];
     p = q;
     if (own.length === 0) continue;
+    const upper = Math.min(...own.map((line) => line.top));
+    const lower = Math.max(...own.map((line) => boxBottom(line)));
+    if (panel) {
+      // A panel: from where its paragraphs' indent puts it, to the frame's side or past the widest line, its pad all round.
+      const along0 = Math.min(...own.map((line) => line.left)) + from.leftIndent;
+      const right = own.find((line) => line.right !== null)?.right ?? null;
+      const along1 = right !== null ? right - from.rightIndent : Math.max(...own.map((line) => line.start + line.width)) + panel.pad;
+      shades.push({ ...quad(along0, Math.max(along0, along1), upper - panel.pad, lower + panel.pad, shade), radius: panel.radius });
+      continue;
+    }
     const along0 = insideSpan ? insideSpan[0] : Math.min(...own.map((line) => line.start));
     const along1 = insideSpan ? insideSpan[1] : Math.max(...own.map((line) => line.start + line.width));
-    shades.push(quad(along0, along1, Math.min(...own.map((line) => line.top)), Math.max(...own.map((line) => boxBottom(line))), shade));
+    shades.push(quad(along0, along1, upper, lower, shade));
   }
   // A bar, where it stands in from its lines' box, down a run of paragraphs with the same bar: drawn from the run's first.
   const hasBar = (p: number, offset: number, color: string): boolean => {
@@ -1040,6 +1094,19 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
     const half = Math.max(0.5, 0.1 * size);
     shades.push(quad(along0, along1, middle - half, middle + half, color));
   }
+  // A rule below a paragraph's last line, its gap under the line's box: as far as a rule across reaches.
+  for (let p = 0; p < paras.length; p++) {
+    const below = paras[p].ruleBelow;
+    if (!below) continue;
+    const own = linesOf(p, p);
+    const line = own[own.length - 1];
+    if (!line) continue;
+    const size = sizes[p] ?? base.fontSize;
+    const along0 = line.left + paras[p].leftIndent;
+    const along1 = line.right !== null ? line.right - paras[p].rightIndent : Math.max(widest, along0 + 10 * size);
+    const across0 = boxBottom(line) + below.gap;
+    shades.push(quad(along0, along1, across0, across0 + below.width, below.color));
+  }
 
   // The frame, grown to the text when it grows.
   let frame: TypeLayout['frame'];
@@ -1047,7 +1114,8 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
     let box = frameBox;
     let anchors = frameAnchors;
     if (sides) {
-      const end = placed.length > 0 ? boxBottom(placed[placed.length - 1]) : top;
+      // To the last line's box, and the panel's pad or the rule under it.
+      const end = placed.length > 0 ? boxBottom(placed[placed.length - 1]) + (extra.after[placed[placed.length - 1].paragraph] ?? 0) : top;
       box = boxOf([axes.toPage(sides[0] - inset, top - inset), axes.toPage(sides[1] + inset, end + inset)])!;
       anchors = [{ p: { x: box.minX, y: box.minY } }, { p: { x: box.maxX, y: box.minY } }, { p: { x: box.maxX, y: box.maxY } }, { p: { x: box.minX, y: box.maxY } }];
     }
@@ -1074,6 +1142,30 @@ function layoutLines(stroke: Stroke, spec: TypeSpec, measure: TypeMeasure, ancho
     overset,
     ...(frame ? { frame } : {}),
   };
+}
+
+/** Whether paragraph `q` carries on paragraph `p`'s shade: the same shade, and no space between them. */
+function sameShade(paras: readonly ParaAttrs[], p: number, q: number): boolean {
+  const a = paras[p];
+  const b = paras[q];
+  return a !== undefined && b !== undefined && a.shade !== undefined && b.shade === a.shade && a.spaceAfter + b.spaceBefore === 0;
+}
+
+/**
+ * The room a paragraph takes beyond its own spaces: before it, a panel's pad
+ * when it opens a panel; after it, a panel's pad when it closes one, and a
+ * rule below's gap and thickness. So nothing set next to it lands on either.
+ */
+function panelEnds(paras: readonly ParaAttrs[]): { before: number[]; after: number[] } {
+  const before = paras.map(() => 0);
+  const after = paras.map(() => 0);
+  paras.forEach((para, p) => {
+    const pad = para.shade && para.panel ? para.panel.pad : 0;
+    if (pad > 0 && !sameShade(paras, p - 1, p)) before[p] += pad;
+    if (pad > 0 && !sameShade(paras, p, p + 1)) after[p] += pad;
+    if (para.ruleBelow) after[p] += para.ruleBelow.gap + para.ruleBelow.width;
+  });
+  return { before, after };
 }
 
 /** Where a line's box ends across: down its leading from its top, or to its descent where that is further. */

@@ -8,7 +8,7 @@
  */
 
 import { anchorsToPathData } from '../core/path-data.js';
-import { typeSpans, type TypeLayout } from '../core/type/layout.js';
+import { highlightAnchors, typeSpans, type TypeLayout } from '../core/type/layout.js';
 import { cssFont, type TypeFont } from '../core/type/measure.js';
 
 /** Sets a font on the canvas as the layout measured it, with a stretch's spacing. */
@@ -40,15 +40,9 @@ export function paintTypeLayout(ctx: CanvasRenderingContext2D, layout: TypeLayou
     }
   }
   for (const highlight of layout.highlights) {
-    const [a, b, c, d] = highlight.corners;
+    // A shade, a highlight, or a code block's rounded panel.
     ctx.fillStyle = highlight.color;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.lineTo(c.x, c.y);
-    ctx.lineTo(d.x, d.y);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fill(new Path2D(anchorsToPathData(highlightAnchors(highlight), true)));
   }
   for (const span of typeSpans(layout)) {
     if (span.text.trim() === '') continue;

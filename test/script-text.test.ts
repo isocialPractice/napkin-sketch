@@ -204,6 +204,15 @@ test('text as marks goes through the hand-drawn pass, and warns of letters the f
   assert.deepEqual(codes(run('text "éé" at 0 0 as marks')), ['glyph-missing', 'invalid-value']);
 });
 
+test("the built-in face draws a list's markers - its bullets, the panel's dash and tick, a task's boxes - as wide as before", () => {
+  const markers = ['•', '◦', '▪', '–', '✓', '☐', '☑'];
+  const result = run(`text "${markers.join(' ')}" at 0 0 size 30 as marks`);
+  assert.deepEqual(codes(result), [], 'none is missing');
+  assert.ok(marks(result)[0].vector!.anchors.length > markers.length, 'each draws its strokes');
+  // A character the table did not carry measured the fallback's 9 units: each marker still does.
+  for (const marker of markers) assert.equal(measureText(marker, { fontSize: 15 }), 9, marker);
+});
+
 // ---- Images -----------------------------------------------------------------------
 
 test('an image is its own size, keeps its proportions with one size, and stretches with two', () => {

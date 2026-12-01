@@ -96,6 +96,19 @@ test("outlines land where the layout set each glyph: the T's corners, two places
   assert.ok(mark.points.length >= anchors.length, 'sampled into points as a shape is');
 });
 
+test("a code block's panel outlines rounded, as the canvas paints it: a quarter turn at each corner, under the glyphs", () => {
+  const stroke = withTypeset(text('T'), { kind: 'point', paras: [{ shade: '#f6f8fa', panel: { pad: 4, radius: 3 } }] });
+  const layout = layoutType(stroke, measure);
+  const out = outlineText(stroke, layout, faces);
+  assert.deepEqual(out.marks!.map((m) => [m.kind, m.label]), [['highlight', 'Shade'], ['glyph', 'T']]);
+  const anchors = out.marks![0].mark.vector!.anchors;
+  assert.equal(anchors.length, 8, 'two anchors a corner');
+  assert.ok(anchors.every((anchor) => anchor.hIn || anchor.hOut), 'each joined to its corner by a curve');
+  const box = layout.highlights[0].corners;
+  near(Math.min(...anchors.map((a) => a.p.x)), box[0].x, 'the panel\'s left');
+  near(anchors[1].p.x, box[0].x + 3, 'its corner rounded 3');
+});
+
 test('an o keeps its counter: two subpaths, wound against each other, so the non-zero rule leaves a hole', () => {
   for (const family of ['Napkin Test Sans', 'Napkin Test CFF']) {
     const out = outlineText(text('o', { fontFamily: family }), layoutType(text('o', { fontFamily: family }), measure), faces);

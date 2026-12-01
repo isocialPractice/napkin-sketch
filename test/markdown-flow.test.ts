@@ -3,8 +3,10 @@
  * shown as it renders. Each block the plan's table names, nested; the source
  * map both ways at block edges; the block the caret is in shown as its source
  * and the caret kept through it; a single newline a line break; raw HTML as
- * text; a long document inside a budget; the Markdown configurations made
- * once; Enter; output, which renders every block; and the script's flag.
+ * text and HTML comments as nothing; a long document inside a budget; the
+ * Markdown configurations made once; Enter; the rules under headings and the
+ * code panels, in the layout and in each writer; output, which renders every
+ * block; and the script's flag.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,13 +27,15 @@ import {
 } from '../src/core/type/markdown-flow.js';
 import { readers } from '../src/markdown/core.js';
 import { ACCENT_THEMES } from '../src/core/type/accents.js';
-import { layoutForEditing, layoutType } from '../src/core/type/layout.js';
+import { highlightAnchors, layoutForEditing, layoutType, type TypeHighlight, type TypeLayout, type TypeLine } from '../src/core/type/layout.js';
 import { caretSlots } from '../src/core/type/caret.js';
 import { adoptTextConfigs, followsConfig } from '../src/core/type/configs.js';
 import { baseAttrs, styleSegments, type CharAttrs } from '../src/core/type/model.js';
 import { createSketch, type Stroke } from '../src/core/types.js';
 import { sketchToSvg } from '../src/core/sketch-svg.js';
-import { evaluate, formatScript, sketchToInstructions } from '../src/core/script/index.js';
+import { sketchesToPdf } from '../src/core/pdf.js';
+import { decodePng } from '../src/core/graphic-design/png.js';
+import { evaluate, formatScript, renderSketch, sketchToInstructions } from '../src/core/script/index.js';
 
 const markedLexer = readers.markedLexer;
 setMarkdownLexer(markedLexer);
@@ -135,6 +139,24 @@ test('a table is a line a row, its header strong, each column starting where the
     return layout.glyphs.find((g) => g.line === line && g.ch === cell[0])!.x;
   });
   assert.ok(Math.abs(starts[0] - starts[1]) < 0.5 && Math.abs(starts[1] - starts[2]) < 0.5, `the column lines up: ${starts.join(', ')}`);
+});
+
+test('an HTML comment shows nothing and takes no space, and the caret in it shows its source, muted', () => {
+  const file = '<!-- notes.md -->\n## Acme Corp\n\nWidgets <!-- inline --> up\n\n<!--\nover\nlines\n-->\n\nGadgets';
+  const md = markdownToType(file);
+  assert.equal(md.text, 'Acme Corp\nWidgets  up\nGadgets');
+  // A comment between two blocks leaves them as they are without it.
+  const without = markdownToType('Widgets\n\nGadgets');
+  assert.deepEqual(markdownToType('Widgets\n\n<!-- c -->\n\nGadgets').paras, without.paras);
+  assert.deepEqual(md.blocks.map((block) => file.slice(block.start, block.end)), ['## Acme Corp', 'Widgets <!-- inline --> up', 'Gadgets'], 'the comments are no blocks');
+  assert.equal(markdownToType('<!-- only a comment -->').text, '');
+  // The caret in one shows it, all muted, as a block's own Markdown is.
+  const source = '<!-- notes.md -->\n## Acme Corp';
+  const shown = markdownToType(source, MARKDOWN_THEME, { reveal: { start: 4, end: 4 } });
+  assert.equal(shown.text, '<!-- notes.md -->\nAcme Corp');
+  assert.equal(shownAt(shown, 0).color, MARKDOWN_THEME.muted);
+  assert.equal(shownAt(shown, at(shown, 'notes')).color, MARKDOWN_THEME.muted);
+  assert.notEqual(shownAt(shown, at(shown, 'Acme')).color, MARKDOWN_THEME.muted, 'the heading still renders');
 });
 
 test('raw HTML stays text, written as it is', () => {
@@ -303,6 +325,129 @@ test('the layout draws a quote\'s bars, a rule and a code block\'s one shade', (
   assert.ok(bar.corners[2].y - bar.corners[0].y > 40, 'the bar runs down both paragraphs');
   assert.ok(rule.corners[1].x - rule.corners[0].x >= 200, 'the rule runs ten ems at least');
   assert.ok(layout.bounds.minX <= 10 && layout.bounds.maxX >= rule.corners[1].x);
+});
+
+/** A line's box's bottom, as the layout reckons it: down its leading from its top, or to its descent. */
+function lineBottom(line: TypeLine, top = line.y - line.ascent): number {
+  return Math.max(line.y + line.descent, top + line.leading);
+}
+
+/** The text a script draws: its only text, laid out. */
+function scripted(text: string, clauses: string): { stroke: Stroke; layout: TypeLayout } {
+  const run = evaluate(`napkin 1\npage 640 480\ntext ${JSON.stringify(text)} ${clauses} markdown\n`);
+  assert.equal(run.ok, true, JSON.stringify(run.diagnostics));
+  const stroke = run.book.sketches[0].strokes.find((each) => each.tool === 'text')!;
+  return { stroke, layout: layoutType(stroke) };
+}
+
+/** The rules under headings: thin shades in the heading rule's color, top to bottom. */
+function headingRules(layout: TypeLayout): TypeHighlight[] {
+  return layout.highlights
+    .filter((h) => h.kind === 'shade' && h.color === MARKDOWN_THEME.headingRule.color && h.corners[2].y - h.corners[0].y < 3)
+    .sort((a, b) => a.corners[0].y - b.corners[0].y);
+}
+
+/** The code panels: shades in the accent theme's shade. */
+function panels(layout: TypeLayout): TypeHighlight[] {
+  return layout.highlights.filter((h) => h.kind === 'shade' && h.color === ACCENT_THEMES.light.shade);
+}
+
+test('headings 1 and 2 have a rule under them, its gap below the line, and what follows starts below it', () => {
+  const md = markdownToType('# One\n## Two\n### Three');
+  const size = 24 * MARKDOWN_THEME.headingSizes[0];
+  assert.deepEqual(md.paras[0]?.ruleBelow, { color: MARKDOWN_THEME.headingRule.color, gap: MARKDOWN_THEME.headingRule.gap * size, width: 0.04 * size });
+  assert.ok(md.paras[1]?.ruleBelow, 'level 2 is ruled');
+  assert.equal(md.paras[2]?.ruleBelow, undefined, 'level 3 is not');
+  assert.deepEqual(MARKDOWN_THEME.headingRule.levels, [1, 2]);
+
+  // Point type: the rule reaches as far as the widest line, ten ems at least.
+  const point = layoutType(mdText('# One\n\nA line of text long enough to be the widest of them all'));
+  const [rule] = headingRules(point);
+  const [heading, next] = point.lines;
+  const gap = MARKDOWN_THEME.headingRule.gap * 40;
+  assert.ok(Math.abs(rule.corners[0].y - (lineBottom(heading, 20) + gap)) < 1e-6, 'the gap below the heading line\'s box');
+  assert.equal(rule.corners[0].x, 10);
+  assert.ok(Math.abs(rule.corners[1].x - (next.x + next.width)) < 1e-6, 'to the widest line');
+  assert.ok(next.y - next.ascent >= rule.corners[2].y + MARKDOWN_THEME.headingSpace.after * 40 - 1e-6, 'the next line starts the heading\'s space below the rule');
+  const short = headingRules(layoutType(mdText('## Two\n\nab')))[0];
+  assert.ok(Math.abs(short.corners[1].x - (10 + 10 * 30)) < 1e-6, 'ten of the heading\'s ems at the least');
+
+  // Area type: to the frame's side.
+  const area = scripted('## Acme Corp\n\n- Widgets up', 'at 40 40 size 16 box 400');
+  const [ruled] = headingRules(area.layout);
+  assert.equal(ruled.corners[0].x, 40);
+  assert.equal(ruled.corners[1].x, 440);
+  assert.ok(area.layout.bounds.maxY >= area.layout.lines[1].y, 'the text\'s box holds it all');
+});
+
+test('a code block sits on one panel: its text in by the pad all round, its corners rounded', () => {
+  const { pad, radius } = MARKDOWN_THEME.codePanel;
+  const md = markdownToType('```\na\nb\n```');
+  assert.deepEqual(md.paras[0]?.panel, { pad: pad * 24, radius: radius * 24 });
+  assert.deepEqual(md.paras[1]?.panel, md.paras[0]?.panel, 'every line of the block');
+  assert.equal(markdownToType('Call `run()` now.').paras[0]?.panel, undefined, 'inline code keeps its flat highlight');
+
+  // Area type: the frame's width, the text in by the pad, the pad above the first line and below the last.
+  const area = scripted('Intro\n\n```\na\nb\n```\n\nAfter', 'at 10 20 size 20 box 300');
+  const [panel] = panels(area.layout);
+  assert.equal(panels(area.layout).length, 1, 'one panel a block');
+  assert.equal(panel.radius, radius * 20);
+  assert.deepEqual([panel.corners[0].x, panel.corners[1].x], [10, 310]);
+  const [intro, a, b, after] = area.layout.lines;
+  assert.ok(Math.abs(area.layout.glyphs.find((g) => g.ch === 'a')!.x - (10 + pad * 20)) < 1e-6, 'the code stands in by the pad');
+  assert.ok(Math.abs(panel.corners[0].y - (a.y - a.ascent - pad * 20)) < 1e-6, 'the pad above its first line');
+  assert.ok(Math.abs(panel.corners[2].y - (lineBottom(b) + pad * 20)) < 1e-6, 'and below its last');
+  assert.ok(panel.corners[0].y >= lineBottom(intro, 20) + MARKDOWN_THEME.blockSpace * 20 - 1e-6, 'the block\'s space above the panel');
+  assert.ok(after.y - after.ascent >= panel.corners[2].y + MARKDOWN_THEME.blockSpace * 20 - 1e-6, 'and below it');
+  const quoted = panels(scripted('> ```\n> code\n> ```', 'at 10 20 size 20 box 300').layout)[0];
+  assert.equal(quoted.corners[0].x, 30, 'a panel in a quote starts where the quote stands in');
+
+  // Point type: the widest line and both pads; a text opening with a panel starts its pad lower.
+  const point = layoutType(mdText('```\nab\nthe longest\n```'));
+  const [own] = panels(point);
+  assert.equal(own.corners[0].x, 10);
+  assert.equal(own.corners[0].y, 20, 'the panel is the text\'s top');
+  assert.ok(Math.abs(point.lines[0].y - point.lines[0].ascent - (20 + pad * 20)) < 1e-6);
+  assert.ok(Math.abs(own.corners[1].x - (point.lines[1].x + point.lines[1].width + pad * 20)) < 1e-6, 'the widest line and its pad');
+  assert.ok(point.bounds.minY <= 20 && point.bounds.maxY >= own.corners[2].y);
+
+  // Its outline: each corner a quarter turn; a square shade four corners.
+  const outline = highlightAnchors(own);
+  assert.equal(outline.length, 8);
+  assert.ok(outline.every((anchor) => anchor.hIn || anchor.hOut));
+  assert.ok(Math.abs(outline[0].p.y - (own.corners[0].y + radius * 20)) < 1e-6 && outline[1].p.x === own.corners[0].x + radius * 20);
+  const bar = layoutType(mdText('> quoted')).highlights.find((h) => h.color === MARKDOWN_THEME.quoteBar)!;
+  assert.equal(highlightAnchors(bar).length, 4);
+  assert.equal(highlightAnchors({ ...own, radius: 1e9 }).length, 8, 'a radius past half the shorter side is held to it');
+});
+
+test('a heading shown as its source keeps its rule, and a code block its panel, so nothing moves', () => {
+  const heading = markdownToType('## Acme Corp\n\nWidgets', MARKDOWN_THEME, { reveal: { start: 4, end: 4 } });
+  assert.equal(heading.text, '## Acme Corp\nWidgets');
+  assert.ok(heading.paras[0]?.ruleBelow);
+  const code = markdownToType('```\na\n```', MARKDOWN_THEME, { reveal: { start: 5, end: 5 } });
+  assert.equal(code.text, '```\na\n```');
+  assert.ok(code.paras.every((para) => para?.panel !== undefined), 'each line of its source on the panel');
+});
+
+test('every writer draws a code panel rounded: the SVG, the PDF and the PNG', () => {
+  const sketch = createSketch('panel');
+  sketch.background = '#ffffff';
+  sketch.strokes.push({ ...mdText('```\nWidgets\n```'), fontSize: 40, layer: sketch.layers[0].id });
+  const [panel] = panels(layoutType(sketch.strokes[0]));
+  const svg = sketchToSvg(sketch);
+  assert.match(svg, new RegExp(`<path d="M[^"]*C[^"]*Z" fill="${ACCENT_THEMES.light.shade}"/>`), 'the SVG\'s panel has curves');
+  const pdf = sketchesToPdf([sketch]);
+  assert.ok((pdf.match(/(?:-?[\d.]+ ){6}c\b/g) ?? []).length >= 4, 'the PDF\'s panel has a curve a corner');
+  const png = decodePng(renderSketch(sketch, { format: 'png', crop: { x: 0, y: 0, width: 400, height: 200 } }) as Uint8Array);
+  const pixel = (x: number, y: number): number[] => {
+    const i = (Math.round(y) * png.width + Math.round(x)) * 4;
+    return [...png.data.slice(i, i + 3)];
+  };
+  const [x0, y0] = [panel.corners[0].x, panel.corners[0].y];
+  assert.deepEqual(pixel(x0 + 1, y0 + 1), [255, 255, 255], 'the corner is cut: paper shows');
+  assert.deepEqual(pixel(x0 + 1, y0 + 30), [246, 248, 250], 'the panel down its side');
+  assert.deepEqual(pixel(x0 + 30, y0 + 1), [246, 248, 250], 'and along its top');
 });
 
 test('output renders every block, whatever the caret, and keeps the Markdown to read back', () => {

@@ -62,7 +62,7 @@ import { clipIndex } from './clip.js';
 import { linkName } from './link.js';
 import { activeProfile, profileInputOf, profileOutline } from './stroke-profile.js';
 import { parseColor } from './graphic-design/color.js';
-import { layoutType, typeSpans } from './type/layout.js';
+import { highlightAnchors, layoutType, typeSpans } from './type/layout.js';
 import { setAccentPage, withAccentPage } from './type/accents.js';
 import { withoutMarkdownReveal } from './type/markdown-flow.js';
 import { faceStyle } from './type/measure.js';
@@ -450,7 +450,7 @@ function pdfOf(sketches: Sketch[], options: PdfOptions): string {
       }
       for (const highlight of layout.highlights) {
         const paint = fillPaint(highlight.color, alpha);
-        if (paint) out.push('q', ...paint, quad(highlight.corners), 'Q');
+        if (paint) out.push('q', ...paint, `${anchorPath(highlightAnchors(highlight), true)} f`, 'Q');
       }
       // The text is one text object, so a reader takes its lines as one text: each stretch its color,
       // alpha, font, spacing and matrix, the state carried on from the stretch before.

@@ -30,7 +30,7 @@
 
 import { anchorsToPathData } from '../path-data.js';
 import type { Stroke } from '../types.js';
-import { layoutType, SCRIPT_SHIFT, typeSpans, type TypeGlyph } from './layout.js';
+import { highlightAnchors, layoutType, SCRIPT_SHIFT, typeSpans, type TypeGlyph } from './layout.js';
 import { typeShown } from './markdown-flow.js';
 import { faceStyle, type TypeFont, type TypeMeasure } from './measure.js';
 import { baseAttrs, styleSegments, typeSpecOf, type CharAttrs } from './model.js';
@@ -141,8 +141,7 @@ export function typeSvg(stroke: Stroke, order: number, o: TypeSvgOptions): strin
     under.push(`<path d="${anchorsToPathData(frame.anchors, true, fmt)}" ${paint}/>`);
   }
   for (const highlight of layout.highlights) {
-    const d = highlight.corners.map((p, k) => `${k === 0 ? 'M' : 'L'}${fmt(p.x)} ${fmt(p.y)}`).join('') + 'Z';
-    under.push(`<path d="${d}" fill="${esc(highlight.color)}"/>`);
+    under.push(`<path d="${anchorsToPathData(highlightAnchors(highlight), true, fmt)}" fill="${esc(highlight.color)}"/>`);
   }
 
   const parts: string[] = [];

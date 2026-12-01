@@ -90,10 +90,18 @@ export interface ParaAttrs {
   accent?: string;
   /** A background behind the whole paragraph: a code block's. */
   shade?: string;
+  /**
+   * The shade as a panel, a code block's: grown `pad` above its first line,
+   * below its last and out from the lines' sides, its corners rounded
+   * `radius`, both in points.
+   */
+  panel?: { pad: number; radius: number };
   /** Bars down the paragraph's left, a quote's - their color, and how far each stands in from the line's box. */
   bar?: { color: string; at: number[] };
   /** A rule's color, across the paragraph's line: a Markdown horizontal rule's. */
   rule?: string;
+  /** A rule under the paragraph's last line, a Markdown heading's: its color, how far below the line, and how thick, in points. */
+  ruleBelow?: { color: string; gap: number; width: number };
 }
 
 /** A stretch of the text, start to end (end not included), and the attributes it has that the base does not. */
@@ -217,7 +225,7 @@ export const DEFAULT_PARA: Readonly<ParaAttrs> = {
 export const CHAR_KEYS = Object.keys(DEFAULT_CHAR).concat(['highlight', 'config']) as Array<keyof CharAttrs>;
 
 /** The paragraph attributes, likewise. */
-export const PARA_KEYS = Object.keys(DEFAULT_PARA).concat(['list', 'accent', 'shade', 'bar', 'rule']) as Array<keyof ParaAttrs>;
+export const PARA_KEYS = Object.keys(DEFAULT_PARA).concat(['list', 'accent', 'shade', 'panel', 'bar', 'rule', 'ruleBelow']) as Array<keyof ParaAttrs>;
 
 /** The character attributes a Text Configuration sets: all but kerning by hand, which is a pair's, and the link itself. */
 export const CONFIG_KEYS = CHAR_KEYS.filter((key) => key !== 'kern' && key !== 'config');
@@ -309,12 +317,22 @@ export function readParaAttrs(raw: unknown): Partial<ParaAttrs> {
   }
   if (typeof r.accent === 'string' && r.accent !== '') out.accent = r.accent;
   if (typeof r.shade === 'string' && r.shade !== '') out.shade = r.shade;
+  if (r.panel && typeof r.panel === 'object') {
+    const p = r.panel as Record<string, unknown>;
+    if (finite(p.pad) && finite(p.radius)) out.panel = { pad: clamp(p.pad, L.space), radius: clamp(p.radius, L.space) };
+  }
   if (r.bar && typeof r.bar === 'object') {
     const b = r.bar as Record<string, unknown>;
     const at = Array.isArray(b.at) ? b.at.filter(finite).slice(0, 9).map((x) => clamp(x, L.indent)) : [];
     if (typeof b.color === 'string' && b.color !== '' && at.length > 0) out.bar = { color: b.color, at };
   }
   if (typeof r.rule === 'string' && r.rule !== '') out.rule = r.rule;
+  if (r.ruleBelow && typeof r.ruleBelow === 'object') {
+    const u = r.ruleBelow as Record<string, unknown>;
+    if (typeof u.color === 'string' && u.color !== '' && finite(u.gap) && finite(u.width)) {
+      out.ruleBelow = { color: u.color, gap: clamp(u.gap, L.space), width: clamp(u.width, L.space) };
+    }
+  }
   return out;
 }
 

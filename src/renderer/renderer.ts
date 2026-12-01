@@ -14853,9 +14853,11 @@ class App {
           overset: layout.overset,
           bounds: layout.bounds,
           measure: this.surface.typeMeasure.id,
-          // A Markdown Flow text: what it shows - the caret's blocks as source - and its shades, bars and rules.
+          // A Markdown Flow text: what it shows - the caret's blocks as source - and its shades, bars and rules,
+          // and its code panels, rounded, in sketch units.
           shown: markdownShown(stroke, this.surface.typeMeasure)?.stroke.text ?? null,
           shades: layout.highlights.filter((h) => h.kind === 'shade').map((h) => h.color),
+          panels: layout.highlights.filter((h) => h.radius !== undefined).map((h) => ({ color: h.color, radius: h.radius, corners: h.corners })),
           markers: layout.markers.map((m) => m.text),
         };
       },

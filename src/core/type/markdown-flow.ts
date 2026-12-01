@@ -24,7 +24,10 @@
  *
  * A fenced code block that names its language comes from the lexer as
  * highlight.js's HTML, which is read into colors and never rendered
- * (core/type/accents.ts); every code block sits on the accent theme's shade.
+ * (core/type/accents.ts); every code block sits on a panel in the accent
+ * theme's shade, padded round its lines and rounded at its corners. The first
+ * two levels of heading have a rule under them, and an HTML comment shows
+ * nothing, as GitHub shows them.
  *
  * Headings, code, quotes and links follow Text Configurations -
  * `Markdown Heading 1` to `6`, `Markdown Code`, `Markdown Code Block`,
@@ -120,6 +123,10 @@ export interface MarkdownTheme {
   readonly quoteBar: string;
   /** A horizontal rule. */
   readonly rule: string;
+  /** The rule under a heading: the levels that have one, its color, and how far below the heading, in ems of its size. */
+  readonly headingRule: { readonly levels: readonly number[]; readonly color: string; readonly gap: number };
+  /** A code block's panel: how far its text stands in from its sides, its top and its bottom, and its corners' radius, in ems of the text's size. */
+  readonly codePanel: { readonly pad: number; readonly radius: number };
   /** The Markdown's own characters in a block shown as its source: the `#`, the `**`. */
   readonly muted: string;
   /** The marker an open task and a done one show. */
@@ -138,6 +145,8 @@ export const MARKDOWN_THEME: MarkdownTheme = {
   blockSpace: 0.6,
   quoteBar: '#d0d7de',
   rule: '#d0d7de',
+  headingRule: { levels: [1, 2], color: '#d0d7de', gap: 0.3 },
+  codePanel: { pad: 0.85, radius: 0.4 },
   muted: '#8c959f',
   taskOpen: '☐',
   taskDone: '☑',
@@ -323,6 +332,19 @@ interface InlineStyle {
 const PLAIN: InlineStyle = { bold: false, italic: false, strike: false, config: null };
 const NO_BLOCK: BlockStyle = { config: null };
 
+/** HTML that is only comments, one or more, over one line or many. */
+const COMMENT = /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)+\s*$/;
+
+/** Whether a token is an HTML comment and nothing else: shown as nothing, as GitHub shows it. */
+function isComment(token: MarkdownToken): boolean {
+  return token.type === 'html' && COMMENT.test(token.raw);
+}
+
+/** The thickness of a heading's rule, at its size: a point, and more as it grows. */
+function headingRuleWidth(size: number): number {
+  return Math.max(1, 0.04 * size);
+}
+
 /** Where a block sits: its list's level, its paragraphs' left indent, and its quotes' bars, as offsets from the line's box. */
 interface Place {
   level: number;
@@ -493,6 +515,10 @@ function inline(r: Render, b: Builder, tokens: readonly MarkdownToken[], text: s
       case 'checkbox':
         // A task's box is its list item's marker.
         break;
+      case 'html':
+        // A comment shows nothing; other HTML shows as it is written.
+        if (!isComment(token)) plain(r, b, token.raw, places, attrsFor(r, block, style), false);
+        break;
       case 'text':
         if (token.tokens && token.tokens.length > 0) inline(r, b, token.tokens, token.raw, places, block, style);
         else plain(r, b, token.raw, places, attrsFor(r, block, style), true);
@@ -527,7 +553,7 @@ function blocks(r: Render, b: Builder, tokens: readonly MarkdownToken[], text: s
   for (const token of tokens) {
     const { places, next } = placesOf(token.raw, text, at, from);
     from = next;
-    if (token.type === 'space' || token.type === 'def') continue;
+    if (token.type === 'space' || token.type === 'def' || isComment(token)) continue;
     if (!first) {
       if (b.para.spaceAfter === undefined) b.para.spaceAfter = r.theme.blockSpace * r.size;
       b.breakLine(places[0] ?? 0, placed(r, place));
@@ -543,8 +569,11 @@ function one(r: Render, b: Builder, token: MarkdownToken, at: readonly number[],
     case 'heading': {
       const level = Math.min(6, Math.max(1, token.depth ?? 1));
       const size = r.size * (r.theme.headingSizes[level - 1] ?? 1);
-      // The space before it, less what the block before leaves: the two make one, as margins do.
-      Object.assign(b.para, { spaceBefore: Math.max(0, r.theme.headingSpace.before * size - r.theme.blockSpace * r.size), spaceAfter: r.theme.headingSpace.after * size });
+      // The space before it, less what the block before leaves: the two make one, as margins do. Its rule, below
+      // it, takes room of its own (core/type/layout.ts).
+      const rule = r.theme.headingRule;
+      const below = rule.levels.includes(level) ? { ruleBelow: { color: rule.color, gap: rule.gap * size, width: headingRuleWidth(size) } } : {};
+      Object.assign(b.para, { spaceBefore: Math.max(0, r.theme.headingSpace.before * size - r.theme.blockSpace * r.size), spaceAfter: r.theme.headingSpace.after * size, ...below });
       leaf(r, b, token, at, { config: `heading${level}` as MarkdownConfigKey, size });
       return;
     }
@@ -553,14 +582,14 @@ function one(r: Render, b: Builder, token: MarkdownToken, at: readonly number[],
       leaf(r, b, token, at, block);
       return;
     case 'code': {
-      // A line a paragraph, on the accent theme's shade, in the code configuration; a fence's lines are the source's.
+      // A line a paragraph, on a panel in the accent theme's shade, in the code configuration; a fence's lines are the source's.
       // Code a highlighter read comes as its HTML: each character the color its scope gives, the rest the theme's
       // plain color, unless the configuration sets one.
       const read = token.escaped === true ? hljsHtmlToRuns(token.text ?? '', r.accent) : null;
       const text = read ? read.text : token.text ?? '';
       const body = token.codeBlockStyle === 'indented' ? 0 : token.raw.indexOf('\n') + 1;
       const textAt = locate(text, token.raw.slice(body), at.slice(body));
-      const shade = { shade: r.accent.shade };
+      const shade = { shade: r.accent.shade, panel: { pad: r.theme.codePanel.pad * r.size, radius: r.theme.codePanel.radius * r.size } };
       Object.assign(b.para, shade);
       const attrs = attrsFor(r, { config: 'codeBlock' }, PLAIN);
       const plain = r.book.get('codeBlock').attrs.color === undefined ? r.accent.base : undefined;
@@ -634,7 +663,7 @@ function listItem(r: Render, b: Builder, item: MarkdownToken, at: readonly numbe
     if (child.type === 'checkbox') continue;
     const { places, next } = placesOf(child.raw, text, textAt, from);
     from = next;
-    if (child.type === 'space' || child.type === 'def') continue;
+    if (child.type === 'space' || child.type === 'def' || isComment(child)) continue;
     const sublist = child.type === 'list';
     if (!firstChild) {
       if (item.loose && !sublist && b.para.spaceAfter === undefined) b.para.spaceAfter = r.theme.blockSpace * r.size;
@@ -723,14 +752,27 @@ interface Unit {
   item?: { list: MarkdownToken; n: number };
 }
 
-/** The blocks a source is shown in, in order: blank lines and link definitions are the gaps between them. */
-function unitsOf(source: string, tokens: readonly MarkdownToken[]): Unit[] {
+/** A source read into blocks: the blocks it is shown in, and its HTML comments, which are shown as nothing. */
+interface Units {
+  units: Unit[];
+  /** Where each comment is, its first character to past its last: in the gaps between the blocks. */
+  comments: Array<{ start: number; end: number }>;
+}
+
+/** The blocks a source is shown in, in order: blank lines, link definitions and HTML comments are the gaps between them. */
+function unitsOf(source: string, tokens: readonly MarkdownToken[]): Units {
   const identity = Array.from({ length: source.length }, (_, i) => i);
   const units: Unit[] = [];
+  const comments: Units['comments'] = [];
   let from = 0;
   for (const token of tokens) {
     const { places, next } = placesOf(token.raw, source, identity, from);
     from = next;
+    if (isComment(token)) {
+      const body = token.raw.replace(/\s+$/, '').length;
+      if (body > 0 && places.length >= body) comments.push({ start: places[0], end: places[body - 1] + 1 });
+      continue;
+    }
     if (token.type === 'space' || token.type === 'def') continue;
     if (token.type === 'list') {
       let at = 0;
@@ -745,7 +787,7 @@ function unitsOf(source: string, tokens: readonly MarkdownToken[]): Unit[] {
     const body = token.raw.replace(/\s+$/, '').length;
     if (body > 0 && places.length >= body) units.push({ start: places[0], end: places[body - 1] + 1, token, places });
   }
-  return units;
+  return { units, comments };
 }
 
 /** Whether a stretch of the source touches a block, its ends included. */
@@ -818,8 +860,9 @@ function asWritten(source: string): MarkdownType {
 }
 
 /** The display of a source read into blocks. */
-function render(source: string, units: readonly Unit[], theme: MarkdownTheme, options: MarkdownOptions): MarkdownType {
-  if (units.length === 0) return asWritten(source);
+function render(source: string, read: Units, theme: MarkdownTheme, options: MarkdownOptions): MarkdownType {
+  const { units, comments } = read;
+  if (units.length === 0 && comments.length === 0) return asWritten(source);
   const base = options.base ?? { ...DEFAULT_CHAR };
   const r: Render = {
     theme,
@@ -840,8 +883,10 @@ function render(source: string, units: readonly Unit[], theme: MarkdownTheme, op
       else b.push(source[i], i, attrsAt(i));
     }
   };
-  const none = (): Partial<CharAttrs> => ({});
-  if (inGap(units, 0, source.length, reveal)) written(0, units[0].start, none, {});
+  // Between the blocks, a comment shown as its source is all the Markdown's own: muted.
+  const commentMuted: Partial<CharAttrs> = { color: theme.muted };
+  const none = (i: number): Partial<CharAttrs> => (comments.some((each) => i >= each.start && i < each.end) ? commentMuted : {});
+  if (inGap(units, 0, source.length, reveal)) written(0, units[0]?.start ?? source.length, none, {});
 
   units.forEach((unit, u) => {
     const asSource = touches(unit, reveal);
@@ -862,10 +907,12 @@ function render(source: string, units: readonly Unit[], theme: MarkdownTheme, op
       const muted: Partial<CharAttrs> = { ...(lead.config !== undefined ? { config: lead.config } : {}), ...(lead.fontSize !== undefined ? { fontSize: lead.fontSize } : {}), color: theme.muted };
       const first = scratch.paras[0];
       const last = scratch.paras[scratch.paras.length - 1];
-      const shade = first.shade ? { shade: first.shade } : {};
+      // A code block's panel and a heading's rule stay, so nothing moves when its source shows.
+      const shade = first.shade ? { shade: first.shade, ...(first.panel ? { panel: first.panel } : {}) } : {};
       Object.assign(b.para, shade, first.spaceBefore !== undefined ? { spaceBefore: first.spaceBefore } : {});
       written(unit.start, unit.end, (i) => content.get(i) ?? muted, shade);
       if (last.spaceAfter !== undefined) b.para.spaceAfter = last.spaceAfter;
+      if (last.ruleBelow !== undefined) b.para.ruleBelow = last.ruleBelow;
     }
     // The space after it - none between a tight list's items - then the blank lines before the next, as written when the caret is on them.
     const next = units[u + 1];
@@ -933,7 +980,7 @@ interface Lexed {
   text: string;
   generation: number;
   accent: number;
-  units: Unit[];
+  read: Units;
   missing: MarkdownMissing[];
 }
 
@@ -965,8 +1012,8 @@ function lexedOf(stroke: Stroke, lexer: MarkdownLexer): Lexed {
   const source = stroke.text ?? '';
   const was = lexedKept.get(stroke);
   if (was && was.text === source && was.generation === generation && was.accent === accentGeneration()) return was;
-  const units = unitsOf(source, lexer(source));
-  const lexed: Lexed = { text: source, generation, accent: accentGeneration(), units, missing: missingIn(units) };
+  const read = unitsOf(source, lexer(source));
+  const lexed: Lexed = { text: source, generation, accent: accentGeneration(), read, missing: missingIn(read.units) };
   lexedKept.set(stroke, lexed);
   return lexed;
 }
@@ -1031,7 +1078,7 @@ export function markdownShown(stroke: Stroke, measure: TypeMeasure | null = null
   const lexed = lexedOf(stroke, registered);
   const stretch = reveal ? markdownReveal(stroke.id) : null;
   const accentTheme = currentAccentTheme();
-  const key = `${measure?.id ?? ''}|${accentTheme.id}|${revealKey(lexed.units, stretch, source.length)}`;
+  const key = `${measure?.id ?? ''}|${accentTheme.id}|${revealKey(lexed.read.units, stretch, source.length)}`;
   let byKey = shownKept.get(stroke);
   const was = byKey?.get(key);
   if (
@@ -1046,7 +1093,7 @@ export function markdownShown(stroke: Stroke, measure: TypeMeasure | null = null
   ) {
     return was.shown;
   }
-  const md = render(source, lexed.units, MARKDOWN_THEME, { configs: spec.configs ?? [], reveal: stretch, base: baseAttrs(stroke), measure, accentTheme });
+  const md = render(source, lexed.read, MARKDOWN_THEME, { configs: spec.configs ?? [], reveal: stretch, base: baseAttrs(stroke), measure, accentTheme });
   // What the source's characters have of their own - set in the Type panel - over the Markdown's.
   const own = new Array<Partial<CharAttrs> | undefined>(source.length);
   for (const run of spec.runs ?? []) for (let i = run.start; i < run.end && i < source.length; i++) own[i] = run.attrs;

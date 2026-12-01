@@ -43,7 +43,7 @@ import { clipIndex } from './clip.js';
 import { encodePng } from './graphic-design/png.js';
 import { pencilPicture, pencilRegion, pngDataUrl } from './pencil.js';
 import { anchorsToPathData } from './path-data.js';
-import { layoutType, typeSpans } from './type/layout.js';
+import { highlightAnchors, layoutType, typeSpans } from './type/layout.js';
 import { withAccentPage } from './type/accents.js';
 import { withoutMarkdownReveal } from './type/markdown-flow.js';
 import { outlineSource, outlineText } from './type/outline.js';
@@ -370,7 +370,7 @@ function textElements(stroke: Stroke, paint: PaintCheck): Element[] {
       ...(frame.stroke ? { strokeWidth: frame.width ?? 1 } : {}),
     });
   }
-  for (const highlight of layout.highlights) out.push({ type: 'path', d: cornersD(highlight.corners), fill: paint(highlight.color) });
+  for (const highlight of layout.highlights) out.push({ type: 'path', d: anchorsToPathData(highlightAnchors(highlight), true), fill: paint(highlight.color) });
   for (const span of typeSpans(layout)) {
     if (span.text.trim() === '') continue;
     if (span.plain) {

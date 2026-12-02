@@ -6,6 +6,12 @@
 # sources, so what is on main is what gets published. Pages must be set to
 # deploy from GitHub Actions in the repository's settings for this to publish.
 #
+# The upload and the deploy are two jobs, the deploy waiting on the upload's.
+# deploy-pages looks the artifact up by name through the API, and in the same
+# job it can ask a fraction of a second after the upload finalizes, before the
+# artifact is listed: "No artifacts named github-pages were found". A job that
+# starts after the upload's job has finished finds it.
+#
 # Force-add this file when committing (git add -f): an ignore rule covering
 # .github/ would otherwise leave it untracked, and the site would never build.
 name: Deploy the documentation site
@@ -29,10 +35,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build-doc-site:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -46,6 +49,13 @@ jobs:
         with:
           path: docs
 
+  deploy:
+    needs: build-doc-site
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

@@ -201,8 +201,8 @@ function normalizeStroke(raw: unknown): Stroke | null {
     image: isImage ? (r.image as string) : undefined,
     imageWidth: isImage && typeof r.imageWidth === 'number' ? r.imageWidth : undefined,
     imageHeight: isImage && typeof r.imageHeight === 'number' ? r.imageHeight : undefined,
-    // A linked file on a picture; on a Markdown Flow text, the Markdown file it follows.
-    link: isImage ? normalizeLink(r.link) : isText && isMarkdownTypeset(r.typeset) ? markdownLink(r.link) : undefined,
+    // A linked file on a picture; on a Markdown Flow text, the Markdown file it follows, and on its paper the same.
+    link: isImage ? normalizeLink(r.link) : !isText || isMarkdownTypeset(r.typeset) ? markdownLink(r.link) : undefined,
     ...(effects ? { effects } : {}),
   };
   // A text mark's type beyond its base, made sound for its text and in step with its first character.

@@ -53,7 +53,7 @@ import { EFFECT_DEFAULTS, type Effect } from '../effects.js';
 import { matchingPreset, SPLATTER_PRESETS } from '../splatter.js';
 import { warpPartsOf } from '../warp-styles.js';
 import { isBlended, type BlendModeId } from '../blend.js';
-import { linkName } from '../link.js';
+import { isMarkdownLink, linkName } from '../link.js';
 import { EXPORT_SIMPLIFY_EPSILON } from '../svg-path.js';
 import { activeProfile } from '../stroke-profile.js';
 import { DEFAULT_PENCIL, pencilPaint } from '../pencil.js';
@@ -152,6 +152,12 @@ export interface WrittenScript {
   readonly stats: WriteStats;
   /** With `trace`: each mark written, by the page's own stroke object, and the first instruction written for it. */
   readonly firsts?: ReadonlyMap<Stroke, DocumentInstruction>;
+  /**
+   * Comment lines to write before an instruction, for `formatScript`'s
+   * `comments`: a text linked to a Markdown file is written as its copy,
+   * with `linked: <file>` above it. Absent when there are none.
+   */
+  readonly comments?: ReadonlyMap<object, readonly string[]>;
 }
 
 // ---- Paint -------------------------------------------------------------------
@@ -350,6 +356,8 @@ class ScriptWriter {
   private starting: Stroke[] = [];
   /** Each mark's first instruction, kept when `trace` is on. */
   readonly firsts = new Map<Stroke, DocumentInstruction>();
+  /** Comment lines before an instruction: a linked text's file. */
+  readonly comments = new Map<object, string[]>();
 
   constructor(private readonly options: WriteOptions) {
     const decimals = options.decimals === undefined ? 2 : options.decimals;
@@ -809,7 +817,10 @@ class ScriptWriter {
     if (lost) this.notes.count('type');
     const accented = accent ?? paras.find((para) => para.accent !== undefined)?.accent;
     if (accented !== undefined) this.add({ verb: 'accent', language: accented });
-    this.add({ verb: 'text', text, x: this.x(x), y: this.y(at.y), ...fields });
+    const instruction: TextInstruction = { verb: 'text', text, x: this.x(x), y: this.y(at.y), ...fields };
+    this.add(instruction);
+    // A linked text is written as the copy it holds; the script has no form for the link yet.
+    if (isMarkdownLink(stroke)) this.comments.set(instruction, [`linked: ${stroke.link!.href}`]);
     this.marks++;
   }
 
@@ -1301,6 +1312,7 @@ export function sketchToInstructions(sketch: Sketch, options: WriteOptions = {})
     notes: writer.notes.sentences(),
     stats: writer.stats(),
     ...(options.trace ? { firsts: writer.firsts } : {}),
+    ...(writer.comments.size > 0 ? { comments: writer.comments } : {}),
   };
 }
 
@@ -1312,7 +1324,7 @@ export function bookToInstructions(book: SketchBook, options: Omit<WriteOptions,
     writer.page(sketch, previous);
     previous = sketch;
   }
-  return { script: writer.script, notes: writer.notes.sentences(), stats: writer.stats() };
+  return { script: writer.script, notes: writer.notes.sentences(), stats: writer.stats(), ...(writer.comments.size > 0 ? { comments: writer.comments } : {}) };
 }
 
 /**

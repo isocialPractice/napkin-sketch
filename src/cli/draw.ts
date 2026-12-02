@@ -22,7 +22,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { helperBinary, helperToolFor, type AiTool } from '../core/ai-tool.js';
 import { resolveLinkFromDir } from '../core/graphic-design/files.js';
-import type { LinkResolver } from '../core/link.js';
+import { linkKind, type LinkResolver } from '../core/link.js';
 import {
   drawToFiles,
   fileStem,
@@ -454,14 +454,18 @@ async function readScriptInput(io: CommandIo, input: string, args: CommandArgs):
   return { ...scriptFrom(text, input === '-' ? /^\s*[[{]/.test(text) : /\.json$/i.test(input)), markdown: false };
 }
 
-/** A link resolver inside `base` that remembers every link it could not read. */
+/**
+ * A link resolver inside `base` that remembers every link it could not read:
+ * a picture's, which is drawn as its placeholder. A Markdown file that cannot
+ * be read is not counted: its text draws its last copy, and is said.
+ */
 function watchedLinks(base: string): { resolveLink: LinkResolver; unread: string[] } {
   const read = resolveLinkFromDir(base);
   const unread: string[] = [];
   return {
     resolveLink: (href) => {
       const file = read(href);
-      if (!file && !unread.includes(href)) unread.push(href);
+      if (!file && linkKind(href) !== 'markdown' && !unread.includes(href)) unread.push(href);
       return file;
     },
     unread,

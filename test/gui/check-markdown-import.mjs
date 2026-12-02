@@ -16,8 +16,16 @@
  * The second launches with a Markdown file and an SVG laid out in a grid, as
  * `-m` hands them over: the Markdown file's page takes its cell as the
  * picture's does, on a layer of its own.
+ *
+ * The third and fourth open a book holding a text linked to notes.md beside
+ * it. At open the text catches up with the file, with no undo step and the
+ * book still as saved. Edited on disk, the file is followed - one undo step,
+ * Update link - and a background it gains brings a paper; deleted, the text
+ * keeps its copy and its row says missing; restored, it is followed again.
+ * Saved, closed, the file changed while the app is shut, and opened again,
+ * the book reads it anew.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { launch, connect, sleep, checker, stop } from './cdp.mjs';
@@ -247,6 +255,136 @@ try {
   deep('its page takes the first cell, at the grid margin', [Math.round(box.minX), Math.round(box.minY), Math.round(box.maxX - box.minX), Math.round(box.maxY - box.minY)], [24, 24, 480, 320]);
   const t = await io.type(onNotes[1].id);
   deep('the text keeps its place on the page, the margin in from it', [t.anchor, t.link], [{ x: 64, y: 64 }, null]);
+  deep('no errors on the page', await page.evalIn('return window.__errors;'), []);
+} finally {
+  await stop(app);
+}
+
+// ---- Runs 3 and 4: a book that follows notes.md, opened, edited on disk, saved and opened again -----------------
+const bookDir = join(dir, 'book');
+const bookPath = join(bookDir, 'acme.skbk');
+const linked = join(bookDir, 'notes.md');
+mkdirSync(bookDir);
+writeFileSync(
+  bookPath,
+  JSON.stringify({
+    format: 'napkin-sketch',
+    version: 4,
+    name: 'acme',
+    sketches: [
+      {
+        id: 'sk_acme',
+        name: 'front',
+        width: 640,
+        height: 480,
+        layers: [{ id: 'ly_notes', name: 'notes.md', visible: true, locked: false, opacity: 1 }],
+        strokes: [
+          {
+            id: 'tx_notes',
+            tool: 'text',
+            color: '#1f2328',
+            width: 1,
+            points: [{ x: 40, y: 40, pressure: 0.5 }],
+            text: '## Acme Corp',
+            fontSize: 16,
+            layer: 'ly_notes',
+            typeset: { kind: 'point', flow: 'markdown' },
+            link: { href: 'notes.md', kind: 'markdown' },
+          },
+        ],
+      },
+    ],
+  }),
+);
+writeFileSync(linked, '## Acme Corp\n\n- Widgets up\n');
+
+app = launch({ mode: 'book', filePath: bookPath });
+try {
+  const page = await connect();
+  await start(page);
+  const io = helpers(page);
+  const links = () => page.evalIn('return window.napkinCheck.markdownLinks();');
+  /** Waits for the text to show what `want` says, the file followed. */
+  const follows = async (want, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const t = await io.type('tx_notes');
+      if (t && want(t)) return t;
+      await sleep(150);
+    }
+    return io.type('tx_notes');
+  };
+  let t = await follows((x) => x.text.includes('Widgets up'));
+  c.eq('at open the text catches up with its file', t.text, '## Acme Corp\n\n- Widgets up');
+  let state = await links();
+  deep('with no undo step, the book still as saved, and the file watched', [state.canUndo, state.dirty, state.watched], [false, false, ['notes.md']]);
+
+  writeFileSync(linked, '## Acme Corp\n\n- Widgets down\n');
+  t = await follows((x) => x.text.includes('Widgets down'));
+  c.ok('edited on disk, the file is followed', t.shown.includes('Widgets down'), JSON.stringify(t.shown));
+  state = await links();
+  c.ok('as a change to the book', state.dirty && state.canUndo, JSON.stringify(state));
+  await io.key('z', CTRL, 500);
+  c.eq('one undo takes the update back', (await io.type('tx_notes')).text, '## Acme Corp\n\n- Widgets up');
+  await io.key('y', CTRL, 500);
+  c.eq('and redo brings it', (await io.type('tx_notes')).text, '## Acme Corp\n\n- Widgets down');
+
+  writeFileSync(linked, '---\npage: 300\nbackground: "#ffffff"\n---\n## Acme Corp\n\n- Widgets down\n');
+  t = await follows((x) => x.kind === 'area');
+  c.eq('a page width in the front matter sets it in a frame', t.kind, 'area');
+  const papers = (await io.on('notes.md')).filter((m) => m.tool !== 'text');
+  deep('and a background brings a paper, the margin up and to the left of the text', papers.map((m) => [m.fill, Math.round(m.bounds.minX), Math.round(m.bounds.minY), Math.round(m.bounds.maxX)]), [['#ffffff', 0, 0, 300]]);
+
+  rmSync(linked);
+  let missing = [];
+  for (let i = 0; i < 40 && missing.length === 0; i++) {
+    missing = (await links()).missing;
+    await sleep(150);
+  }
+  deep('deleted, the file is missing', missing, ['notes.md']);
+  c.eq('the text keeps its last copy', (await io.type('tx_notes')).text, '## Acme Corp\n\n- Widgets down');
+  deep('its row says so', await page.evalIn("return [...document.querySelectorAll('.layer-link-badge')].map((b) => b.textContent);"), ['missing']);
+  c.ok('and a notice says what happened', /notes\.md could not be read: its text keeps its last copy/.test(await io.toast()), await io.toast());
+
+  writeFileSync(linked, '## Acme Corp\n\n- Widgets restored\n');
+  t = await follows((x) => x.text.includes('restored'));
+  c.ok('restored, it is followed again', t.text.endsWith('- Widgets restored'), JSON.stringify(t.text));
+  deep('and no longer missing', [(await links()).missing, await page.evalIn("return [...document.querySelectorAll('.layer-link-badge')].map((b) => b.textContent);")], [[], ['link']]);
+  c.eq('the background gone takes its paper', (await io.on('notes.md')).filter((m) => m.tool !== 'text').length, 0);
+
+  await page.evalIn(`document.getElementById('save').click(); return true;`);
+  await sleep(1500);
+  const saved = JSON.parse(readFileSync(bookPath, 'utf8')).sketches[0].strokes.find((s) => s.id === 'tx_notes');
+  deep('Save writes the text still linked, its copy the file as it was', [saved.link, saved.text], [{ href: 'notes.md', kind: 'markdown' }, '## Acme Corp\n\n- Widgets restored']);
+  deep('no errors on the page', await page.evalIn('return window.__errors;'), []);
+} finally {
+  await stop(app);
+}
+
+writeFileSync(linked, '## Acme Corp\n\n- Gadgets, while the app was shut\n');
+// A second text keeping the file by its full path, inside the book's folder, as one imported before the book was saved.
+const full = linked.replace(/\\/g, '/');
+const stored = JSON.parse(readFileSync(bookPath, 'utf8'));
+stored.sketches[0].layers.push({ id: 'ly_full', name: 'full path', visible: true, locked: false, opacity: 1 });
+stored.sketches[0].strokes.push({ ...stored.sketches[0].strokes.find((s) => s.id === 'tx_notes'), id: 'tx_full', layer: 'ly_full', points: [{ x: 300, y: 40, pressure: 0.5 }], link: { href: full, kind: 'markdown' } });
+writeFileSync(bookPath, JSON.stringify(stored));
+app = launch({ mode: 'book', filePath: bookPath });
+try {
+  const page = await connect();
+  await start(page);
+  const io = helpers(page);
+  let t = null;
+  for (let i = 0; i < 40; i++) {
+    t = await io.type('tx_notes');
+    if (t?.text.includes('Gadgets')) break;
+    await sleep(150);
+  }
+  c.eq('opened again, the book reads the file anew', t?.text, '## Acme Corp\n\n- Gadgets, while the app was shut');
+  c.eq("a full path inside the book's folder is followed too", (await io.type('tx_full'))?.text, '## Acme Corp\n\n- Gadgets, while the app was shut');
+  await page.evalIn(`document.getElementById('save').click(); return true;`);
+  await sleep(2000);
+  const after = JSON.parse(readFileSync(bookPath, 'utf8')).sketches[0].strokes.find((s) => s.id === 'tx_full');
+  c.eq("and Save keeps it by its path from the book's folder", after?.link?.href, 'notes.md');
+  c.eq('the book is as saved', (await page.evalIn('return window.napkinCheck.markdownLinks();')).dirty, false);
   deep('no errors on the page', await page.evalIn('return window.__errors;'), []);
 } finally {
   await stop(app);

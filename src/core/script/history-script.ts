@@ -402,7 +402,8 @@ export function historyScript(steps: readonly HistoryScriptStep[], page: Sketch,
     const held = firstOf.get(step);
     if (!held || (position.get(first) ?? Infinity) < (position.get(held) ?? Infinity)) firstOf.set(step, first);
   }
-  const comments = new Map<object, string[]>();
+  // A linked text's own line first, then the steps'.
+  const comments = new Map<object, string[]>([...(written.comments ?? new Map<object, readonly string[]>())].map(([key, lines]) => [key, [...lines]]));
   const trailing: string[] = [];
   let waiting: string[] = [];
   for (const index of included) {

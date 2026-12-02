@@ -7,9 +7,9 @@
 
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, shell } from 'electron';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { appendFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { existsSync, watch as watchFolder, type FSWatcher } from 'node:fs';
+import { appendFile, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import {
   ANIMATION_FORM_FILE,
   ANIMATION_OUTPUT_DIR,
@@ -31,6 +31,7 @@ import {
 } from '../core/animation-install.js';
 import { classifyHelperFailure, helperBinary, helperToolFor } from '../core/ai-tool.js';
 import { decodeLaunchOptions, LAUNCH_ENV_KEY, type LaunchOptions } from '../core/launch.js';
+import { safeLinkPath } from '../core/link.js';
 import { COMPOSITION_STYLE_FILE, IPC, type CompositionStyleFile, type OpenTextResult, type AnimationFrameOutput, type AnimationHelperResult, type ExportFormat, type HistoryStats, type ImageFormat, type ImportFileResult, type AppMenuItemSnapshot, type MenuConfig, type MenuConfigResult, type OpenResult, type SaveImagesResult, type SaveResult } from '../core/ipc.js';
 import {
   isHelpTopic,
@@ -657,8 +658,9 @@ async function readImportable(filePath: string): Promise<ImportFileResult> {
   const ext = extname(filePath).toLowerCase();
   try {
     if (ext === '.md' || ext === '.markdown') {
-      // The renderer asks Linked or Raw Data; a linked text keeps where the file is.
+      // The renderer asks Linked or Raw Data; a linked text keeps where the file is, which this session may follow.
       const text = await readFile(filePath, 'utf-8');
+      pickedMarkdown.add(pathKey(filePath));
       return { ok: true, kind: 'markdown', name, fileName, text, path: resolve(filePath) };
     }
     if (ext === '.svg') {
@@ -675,6 +677,121 @@ async function readImportable(filePath: string): Promise<ImportFileResult> {
     return { ok: true, kind: 'raster', name, fileName, dataUrl: `data:${mime};base64,${bytes.toString('base64')}` };
   } catch (err) {
     return { ok: false, error: (err as Error).message };
+  }
+}
+
+// ---- Linked Markdown files (core/markdown-link.ts) ----------------------------------------------------
+
+/** A path as a key: whole, and in any case on Windows, whose names match in any case. */
+function pathKey(path: string): string {
+  const full = resolve(path);
+  return process.platform === 'win32' ? full.toLowerCase() : full;
+}
+
+/** The Markdown files the person picked this session, by key: a link may name one of these by its full path. */
+const pickedMarkdown = new Set<string>();
+
+/**
+ * Where a linked Markdown file is, or null when the book may not follow it:
+ * a relative href inside the book's folder, as linked pictures are read; a
+ * full path the person picked in this session, or one inside the book's
+ * folder. A full path from a book opened later, outside its folder, is not
+ * followed (decisions D-1).
+ */
+function markdownLinkPath(href: string, bookPath: string | null): string | null {
+  const folder = bookPath ? dirname(resolve(bookPath)) : null;
+  const relative = safeLinkPath(href);
+  if (relative !== null) return folder ? join(folder, ...relative.split('/')) : null;
+  if (!isAbsolute(href)) return null;
+  const full = resolve(href);
+  if (pickedMarkdown.has(pathKey(full))) return full;
+  return folder && pathKey(full).startsWith(pathKey(folder) + sep) ? full : null;
+}
+
+/** Reads a linked Markdown file, its byte order mark left off; null when it cannot or may not be read, or a relative one reaches out of its folder through a link. */
+async function readMarkdownLink(href: string, bookPath: string | null): Promise<string | null> {
+  const path = markdownLinkPath(href, bookPath);
+  if (!path) return null;
+  try {
+    if (safeLinkPath(href) !== null && bookPath) {
+      const root = await realpath(dirname(resolve(bookPath)));
+      if (!(await realpath(path)).startsWith(root + sep)) return null;
+    }
+    return (await readFile(path, 'utf-8')).replace(/^\uFEFF/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** A watched folder, and the hrefs each file name in it stands for. */
+interface FolderWatch {
+  watcher: FSWatcher;
+  names: Map<string, string[]>;
+}
+
+/** The folders watched for the open book's linked Markdown files, by key. */
+const markdownWatches = new Map<string, FolderWatch>();
+/** The change waiting to be said for each href: editors write a file in bursts. */
+const markdownTimers = new Map<string, NodeJS.Timeout>();
+/** How long a burst of writes is waited out before the renderer reads the file again. */
+const MARKDOWN_SETTLE_MS = 200;
+
+/** Says an href's file changed, once its burst of writes settles. */
+function markdownChanged(href: string): void {
+  clearTimeout(markdownTimers.get(href));
+  markdownTimers.set(
+    href,
+    setTimeout(() => {
+      markdownTimers.delete(href);
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.markdownLinkChanged, [href]);
+    }, MARKDOWN_SETTLE_MS),
+  );
+}
+
+/**
+ * Watches the folders the open book's linked Markdown files are in - a folder,
+ * not the file, since an editor saves by writing a new file and renaming it
+ * over the old one, which ends a watch on the file itself - each change to a
+ * name the book follows said as that file's. The list replaces the last: a
+ * folder no longer needed stops being watched, and an empty list stops all.
+ */
+function watchMarkdownLinks(hrefs: readonly string[], bookPath: string | null): void {
+  const wanted = new Map<string, { folder: string; names: Map<string, string[]> }>();
+  for (const href of hrefs) {
+    const path = markdownLinkPath(href, bookPath);
+    if (!path) continue;
+    const folder = dirname(path);
+    const entry = wanted.get(pathKey(folder)) ?? { folder, names: new Map<string, string[]>() };
+    const name = process.platform === 'win32' ? basename(path).toLowerCase() : basename(path);
+    entry.names.set(name, [...(entry.names.get(name) ?? []), href]);
+    wanted.set(pathKey(folder), entry);
+  }
+  for (const [key, watch] of markdownWatches) {
+    if (wanted.has(key)) continue;
+    watch.watcher.close();
+    markdownWatches.delete(key);
+  }
+  for (const [key, want] of wanted) {
+    const had = markdownWatches.get(key);
+    if (had) {
+      had.names = want.names;
+      continue;
+    }
+    try {
+      const watch: FolderWatch = { watcher: null as unknown as FSWatcher, names: want.names };
+      watch.watcher = watchFolder(want.folder, (_event, file) => {
+        if (!file) return;
+        const name = process.platform === 'win32' ? String(file).toLowerCase() : String(file);
+        for (const href of watch.names.get(name) ?? []) markdownChanged(href);
+      });
+      watch.watcher.on('error', () => {
+        watch.watcher.close();
+        markdownWatches.delete(key);
+      });
+      markdownWatches.set(key, watch);
+    } catch {
+      // A folder that is not there has nothing to watch; the file is missing, and read again at the next open.
+    }
   }
 }
 
@@ -1416,6 +1533,17 @@ function registerIpc(): void {
     IPC.readImportFile,
     (_event, filePath: string): Promise<ImportFileResult> => readImportable(filePath),
   );
+
+  ipcMain.handle(IPC.readMarkdownLinks, (_event, hrefs: unknown, bookPath: unknown) => {
+    const list = Array.isArray(hrefs) ? hrefs.filter((href): href is string => typeof href === 'string') : [];
+    const book = typeof bookPath === 'string' ? bookPath : null;
+    return Promise.all(list.map(async (href) => ({ href, text: await readMarkdownLink(href, book) })));
+  });
+
+  ipcMain.on(IPC.watchMarkdownLinks, (_event, hrefs: unknown, bookPath: unknown) => {
+    const list = Array.isArray(hrefs) ? hrefs.filter((href): href is string => typeof href === 'string') : [];
+    watchMarkdownLinks(list, typeof bookPath === 'string' ? bookPath : null);
+  });
 
   ipcMain.handle(
     IPC.saveImages,

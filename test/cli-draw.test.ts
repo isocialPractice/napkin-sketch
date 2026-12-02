@@ -21,6 +21,8 @@ import { DEFAULT_SCRIPT_HELPER_COMMAND } from '../src/core/script/ai-bridge.js';
 import { decodePng, isPng } from '../src/core/graphic-design/index.js';
 import { DIAGNOSTICS, SHAPE_NAMES, VERBS, VERB_CATEGORIES, evaluate } from '../src/core/script/index.js';
 import { serializeSketchBook } from '../src/core/serialize.js';
+import { createSketchBook } from '../src/core/types.js';
+import { markdownImportMarks } from '../src/core/script/markdown-file.js';
 import { MEASURED_ANIMATION_TYPES } from '../src/core/script/animation.js';
 import { CLI, cliSkipReason } from './helpers/built-cli.js';
 import { walkFigure } from './helpers/walk-figure.js';
@@ -445,6 +447,27 @@ test('render writes a book, one page of it, or says what is wrong with it', asyn
     writeFileSync(join(dir, 'bad.skbk'), 'not a book');
     const bad = JSON.parse((await run(dir, ['render', 'bad.skbk', '--json'])).out);
     assert.deepEqual([bad.exitCode, bad.error.kind], [EXIT.script, 'input']);
+  });
+});
+
+test('render reads a linked Markdown file again: the book draws what the file says now, or its last copy, said, when it is gone', async () => {
+  await inFolder(async (dir) => {
+    const book = createSketchBook('acme', 'front');
+    const page = book.sketches[0];
+    page.strokes = markdownImportMarks('## Acme Corp\n\n- Widgets up', { fileName: 'notes.md', mode: 'linked', href: 'notes.md' }).marks.map((mark) => ({ ...mark, layer: page.layers[0].id }));
+    writeFileSync(join(dir, 'acme.skbk'), serializeSketchBook(book));
+    writeFileSync(join(dir, 'notes.md'), '## Acme Corp\n\n- Gadgets steady\n');
+    const drawn = await run(dir, ['render', 'acme.skbk', '--to', 'svg']);
+    assert.deepEqual([drawn.code, drawn.out, drawn.err], [EXIT.ok, 'acme.svg\n', '']);
+    const svg = readFileSync(join(dir, 'acme.svg'), 'utf8');
+    assert.match(svg, />Gadgets steady</, 'what the file says now');
+    assert.doesNotMatch(svg, />Widgets up</);
+    rmSync(join(dir, 'notes.md'));
+    const gone = await run(dir, ['render', 'acme.skbk', '--to', 'svg', '--json']);
+    const report = JSON.parse(gone.out);
+    assert.equal(report.exitCode, EXIT.ok, 'a Markdown file that cannot be read is no failure');
+    assert.deepEqual(report.warnings, ['page "front": linked Markdown file "notes.md" could not be read, so its last copy was drawn']);
+    assert.match(readFileSync(join(dir, 'acme.svg'), 'utf8'), />Widgets up</, 'the last copy the book holds');
   });
 });
 

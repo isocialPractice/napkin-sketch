@@ -24,6 +24,7 @@ import { applyCompositionStyleToBook, compositionReportLines, validateCompositio
 import { evaluate, type EvaluateOptions, type ScriptSource, type ScriptStats } from './script/evaluate.js';
 import type { Diagnostic } from './script/instructions.js';
 import { atMarkdownLines, markdownScript } from './script/markdown-file.js';
+import { refreshMarkdownLinks } from './markdown-link.js';
 import type { ScriptDocument } from './script/media.js';
 import { renderBook, type RenderFormat, type RenderSketchOptions } from './script/render.js';
 import type { SketchBook } from './types.js';
@@ -288,18 +289,20 @@ async function writeFiles(files: readonly RenderedFile[], out: string = process.
  * of one page, and `<name>-1.<ext>`, `<name>-2.<ext>` and on for several -
  * and one PDF, one `.skbk` and one Illustrator script for the whole book. Every file is rendered
  * before any is written, and each is written whole or not at all. Rendering
- * takes the options `renderBook` takes. With `strict`, nothing is written
- * when a format warned, and the list comes back empty.
+ * takes the options `renderBook` takes. A text linked to a Markdown file is
+ * read again first (core/markdown-link.ts), through `resolveLink`, else
+ * inside `base`: one that cannot be read draws its last copy, and is said.
+ * With `strict`, nothing is written when a format warned, and the list comes
+ * back empty.
  */
 export async function writeBook(book: SketchBook, options: WriteBookOptions = {}): Promise<WrittenFile[]> {
   let warned = false;
-  const rendered = renderFiles(book, {
-    ...options,
-    onWarning: (message) => {
-      warned = true;
-      options.onWarning?.(message);
-    },
-  });
+  const warn = (message: string): void => {
+    warned = true;
+    options.onWarning?.(message);
+  };
+  const fresh = refreshMarkdownLinks(book, options.resolveLink ?? resolveLinkFromDir(options.base ?? process.cwd()), { onWarning: warn });
+  const rendered = renderFiles(fresh, { ...options, onWarning: warn });
   if (options.strict && warned) return [];
   return writeFiles(rendered, options.out);
 }

@@ -48,7 +48,7 @@ function generated(written: WrittenScript, source: string, name: string): Genera
   return {
     source,
     name,
-    text: scriptComments(written, [header(source)]) + formatScript(written.script),
+    text: scriptComments(written, [header(source)]) + formatScript(written.script, { comments: written.comments }),
     stats: written.stats,
     notes: written.notes,
   };

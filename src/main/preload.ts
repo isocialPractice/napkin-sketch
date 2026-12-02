@@ -52,6 +52,14 @@ const bridge: NapkinBridge = {
   importFile: (): Promise<ImportFileResult> => ipcRenderer.invoke(IPC.importFile),
   readImportFile: (filePath: string): Promise<ImportFileResult> =>
     ipcRenderer.invoke(IPC.readImportFile, filePath),
+  readMarkdownLinks: (hrefs: string[], bookPath: string | null): Promise<Array<{ href: string; text: string | null }>> =>
+    ipcRenderer.invoke(IPC.readMarkdownLinks, hrefs, bookPath),
+  watchMarkdownLinks: (hrefs: string[], bookPath: string | null): void => ipcRenderer.send(IPC.watchMarkdownLinks, hrefs, bookPath),
+  onMarkdownLinkChanged: (handler: (hrefs: string[]) => void): (() => void) => {
+    const listener = (_event: unknown, hrefs: string[]): void => handler(hrefs);
+    ipcRenderer.on(IPC.markdownLinkChanged, listener);
+    return () => ipcRenderer.removeListener(IPC.markdownLinkChanged, listener);
+  },
   saveImages: (format: ExportFormat, contents: string[], baseName: string): Promise<SaveImagesResult> =>
     ipcRenderer.invoke(IPC.saveImages, format, contents, baseName),
   setTitle: (title: string): void => ipcRenderer.send(IPC.setTitle, title),

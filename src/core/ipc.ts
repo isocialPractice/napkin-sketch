@@ -40,6 +40,12 @@ export const IPC = {
   importFile: 'napkin:import-file',
   /** Renderer → main: read a known importable file without a picker (CLI import). */
   readImportFile: 'napkin:read-import-file',
+  /** Renderer → main: read linked Markdown files, by the hrefs the book keeps. */
+  readMarkdownLinks: 'napkin:read-markdown-links',
+  /** Renderer → main: watch the linked Markdown files the book holds now (a list that replaces the last). */
+  watchMarkdownLinks: 'napkin:watch-markdown-links',
+  /** Main → renderer: a watched Markdown file changed. */
+  markdownLinkChanged: 'napkin:markdown-link-changed',
   /** Renderer → main: report the current document title for the window. */
   setTitle: 'napkin:set-title',
   /** Renderer → main: the sketch has unsaved edits, or no longer has. */
@@ -329,6 +335,17 @@ export interface NapkinBridge {
   importFile(): Promise<ImportFileResult>;
   /** Reads a known importable file by absolute path, without a picker. */
   readImportFile(filePath: string): Promise<ImportFileResult>;
+  /**
+   * Reads linked Markdown files by the hrefs the book keeps (core/link.ts
+   * `linkHrefFor`): a relative one inside the book's folder; a full path the
+   * person picked in this session, or one inside the book's folder. A file
+   * that cannot, or may not, be read is null.
+   */
+  readMarkdownLinks(hrefs: string[], bookPath: string | null): Promise<Array<{ href: string; text: string | null }>>;
+  /** Watches the linked Markdown files the book holds now, as {@link readMarkdownLinks} finds them; the list replaces the last, and an empty one stops every watch. */
+  watchMarkdownLinks(hrefs: string[], bookPath: string | null): void;
+  /** Subscribes to a watched Markdown file changing: the hrefs whose files changed. */
+  onMarkdownLinkChanged(handler: (hrefs: string[]) => void): () => void;
   /**
    * Saves multiple pages as sequentially numbered files.
    * `contents` are data-URLs for PNG/JPEG, or raw SVG strings for SVG.

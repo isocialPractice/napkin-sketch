@@ -1559,6 +1559,45 @@ export class Store {
   }
 
   /**
+   * Linked Markdown texts read again (core/markdown-link.ts): each page
+   * named takes the marks given, by its id. With `history`, one undo step
+   * across every page, and the book is changed; without, as a book opens:
+   * no step, and the book stays as saved, since its texts only caught up
+   * with their files.
+   */
+  followLinks(pages: ReadonlyMap<string, Stroke[]>, history: boolean): void {
+    if (pages.size === 0) return;
+    if (history) this.pushHistory(true);
+    for (const sketch of this.book.sketches) {
+      const next = pages.get(sketch.id);
+      if (next) sketch.strokes = next;
+    }
+    if (history) this.touch();
+    else this.emit();
+  }
+
+  /**
+   * Rewrites every page's Markdown links whose href `rewrite` changes - a
+   * full path to one from the book's folder, once the book is saved beside
+   * the file - with no undo step: where the file is has not changed, only
+   * how the book says it. Returns how many changed.
+   */
+  rewriteMarkdownHrefs(rewrite: (href: string) => string): number {
+    let changed = 0;
+    for (const sketch of this.book.sketches) {
+      sketch.strokes = sketch.strokes.map((stroke) => {
+        if (stroke.link?.kind !== 'markdown') return stroke;
+        const href = rewrite(stroke.link.href);
+        if (href === stroke.link.href) return stroke;
+        changed++;
+        return { ...stroke, link: { ...stroke.link, href } };
+      });
+    }
+    if (changed > 0) this.emit();
+    return changed;
+  }
+
+  /**
    * Sets or drops the link of each mark named - a Markdown Flow text's to its
    * file - one undo step unless `history` is false, when it joins the step
    * before it. Returns how many changed.

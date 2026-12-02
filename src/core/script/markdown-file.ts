@@ -68,6 +68,8 @@ export interface MarkdownFile {
   margin: number;
   /** The family the text is set in; null for the script's default. */
   font: string | null;
+  /** The keys the front matter gives and reads, each once, in the order first given. */
+  given: FrontMatterKey[];
   /** What the front matter could not use, each at its line in the file. */
   diagnostics: Diagnostic[];
 }
@@ -87,7 +89,8 @@ export const MARKDOWN_FILE_DEFAULTS = { size: 16, margin: 40 } as const;
 /** The keys front matter takes, in the order they are listed. */
 export const FRONT_MATTER_KEYS = ['page', 'background', 'size', 'margin', 'font'] as const;
 
-type FrontMatterKey = (typeof FRONT_MATTER_KEYS)[number];
+/** A key front matter takes. */
+export type FrontMatterKey = (typeof FRONT_MATTER_KEYS)[number];
 
 const FENCE_OPEN = /^---[ \t]*$/;
 const FENCE_CLOSE = /^(?:---|\.\.\.)[ \t]*$/;
@@ -131,6 +134,7 @@ export function readMarkdownFile(source: string, options: MarkdownFileOptions = 
     size: options.size ?? MARKDOWN_FILE_DEFAULTS.size,
     margin: options.margin ?? MARKDOWN_FILE_DEFAULTS.margin,
     font: null,
+    given: [],
     diagnostics,
   };
   // Front matter: a fence on the first line and one after it; else the whole file is the body.
@@ -154,7 +158,9 @@ export function readMarkdownFile(source: string, options: MarkdownFileOptions = 
     const key = name as FrontMatterKey;
     if (seen.has(key)) diagnostics.push(at('front-matter-key', `\`${key}\` is given again here, after line ${seen.get(key)}; this one is used.`, n));
     seen.set(key, n);
+    const said = diagnostics.length;
     readValue(file, key, unquote(m[2] ?? ''), n, diagnostics);
+    if (diagnostics.length === said && !file.given.includes(key)) file.given.push(key);
   }
   const bodyFrom = close > 0 ? close + 1 : 0;
   const body = lines.slice(bodyFrom);
@@ -308,7 +314,7 @@ export interface MarkdownImportOptions extends MarkdownFileOptions {
 export interface MarkdownImport {
   /** The new layer's name: the file's. */
   layerName: string;
-  /** Bottom first: the paper's rectangle when the front matter gives a background, then the text. On no layer yet. */
+  /** Bottom first: the paper's rectangle when the front matter gives a background, then the text. On no layer yet; linked, both carry the link. */
   marks: Stroke[];
   /** The page the file draws, which the rectangle is the size of. The app's own page is not resized to it. */
   page: { width: number; height: number };
@@ -338,8 +344,8 @@ export function markdownImportMarks(source: string, options: MarkdownImportOptio
   const marks = evaluate(script, { timestamp: '1970-01-01T00:00:00.000Z' }).book.sketches[0].strokes.map(({ layer: _layer, ...mark }) => ({ ...mark, id: createId(mark.tool === 'text' ? 'tx' : 'st') }) as Stroke);
   if (options.mode === 'linked') {
     if (options.href === undefined || options.href.trim() === '') throw new Error('markdownImportMarks: a linked import needs the href of its file');
-    const text = marks.find((mark) => mark.tool === 'text');
-    if (text) text.link = { href: options.href, kind: 'markdown' };
+    // The text follows the file, and so does its paper, which a new reading resizes or takes away.
+    for (const mark of marks) mark.link = { href: options.href, kind: 'markdown' };
   }
   return { layerName: options.fileName, marks, page, diagnostics };
 }

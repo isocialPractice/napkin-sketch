@@ -1586,6 +1586,12 @@ body {
   line-height: 1;
 }
 
+/* A linked Markdown file that cannot be read: the text keeps its last copy until it is back. */
+.layer-link-badge.is-missing {
+  border-style: dashed;
+  color: var(--danger);
+}
+
 /* The Markdown import's two ways in, each a button with what it does under its name. */
 .markdown-import-choices {
   display: flex;

@@ -212,6 +212,7 @@ import { layoutForEditing, layoutType } from '../core/type/layout.js';
 import { MARKDOWN_CONFIG_NAMES, markdownConfig, markdownShown, withMarkdownConfigs, withoutMarkdownReveal } from '../core/type/markdown-flow.js';
 import { isLinkStroke, isMarkdownLink, linkHrefFor, linkKind, linkName } from '../core/link.js';
 import { markdownImportMarks, type MarkdownImport, type MarkdownImportMode } from '../core/script/markdown-file.js';
+import { followMarkdownPage, markdownLinkHrefs, markdownPaperOf } from '../core/markdown-link.js';
 import { ACCENT_LANGUAGES, applyAccent, hasAccent, setAccentOptions, type AccentLanguage } from '../core/type/accents.js';
 // Markdown Flow text is read with marked's lexer, and code with highlight.js: the core holds neither of its own.
 import { readers as markdownReaders } from '../markdown/core.js';
@@ -1629,6 +1630,13 @@ class App {
 
     this.store.subscribe(() => this.scheduleRender());
     this.store.subscribe(() => this.scheduleSyncUi());
+    // The linked Markdown files watched are the ones the book holds now.
+    this.store.subscribe(() => this.syncMarkdownWatch());
+    try {
+      window.napkin.onMarkdownLinkChanged((hrefs) => void this.followMarkdownLinks(hrefs, true));
+    } catch {
+      // Outside Electron there is no file to follow.
+    }
     // Text being edited is put down on its page before another is shown.
     this.store.onPageLeave(() => this.typeEditor.end());
     // An undo, a delete or a page turned under the text being edited.
@@ -1736,6 +1744,7 @@ class App {
         this.store.setBook(result.book, result.filePath ?? launch.filePath);
         if (result.newer) this.reportNewerBook();
         void this.reportMissingFonts();
+        await this.followMarkdownLinks(null, false);
       } else {
         this.toast(result.error ?? 'Could not open sketch book.');
       }
@@ -8015,7 +8024,13 @@ class App {
       return [{ id, next }];
     });
     // A text that is no longer Markdown Flow follows no Markdown file.
-    const unlinked = on ? [] : entries.map(({ id }) => ({ id, link: undefined }));
+    const unlinked = on
+      ? []
+      : entries.flatMap(({ id }) => {
+          const stroke = this.store.sketch.strokes.find((s) => s.id === id);
+          const paper = stroke ? markdownPaperOf(this.store.sketch.strokes, stroke) : null;
+          return [{ id, link: undefined }, ...(paper ? [{ id: paper.id, link: undefined }] : [])];
+        });
     if (entries.length > 0) {
       this.recordAs('type-markdown', () => {
         this.store.setTypesets(entries, true);
@@ -8039,7 +8054,9 @@ class App {
       return;
     }
     const names = [...new Set(linked.map((stroke) => linkName(stroke.link!.href)))];
-    this.recordAs('embed-markdown', () => this.store.setLinks(linked.map((stroke) => ({ id: stroke.id, link: undefined }))));
+    // Its paper follows the file no more either.
+    const papers = linked.flatMap((stroke) => markdownPaperOf(this.store.sketch.strokes, stroke) ?? []);
+    this.recordAs('embed-markdown', () => this.store.setLinks([...linked, ...papers].map((stroke) => ({ id: stroke.id, link: undefined }))));
     this.renderLayers();
     this.renderTypePanel();
     this.publishMenuState();
@@ -10266,6 +10283,7 @@ class App {
       this.toast(`Opened ${this.store.displayName}.`);
       if (result.newer) this.reportNewerBook();
       void this.reportMissingFonts();
+      await this.followMarkdownLinks(null, false);
     } else {
       this.toast(result.error ?? 'Could not open sketch book.');
     }
@@ -10278,12 +10296,89 @@ class App {
       : await window.napkin.saveBook(target, this.store.book);
     if (result.cancelled) return false;
     if (result.ok && result.filePath) {
-      this.store.markSaved(result.filePath);
+      // A linked Markdown file kept by its full path is kept by its path from the book's folder once the book is beside it.
+      const saved = result.filePath;
+      if (this.store.rewriteMarkdownHrefs((href) => (/^[a-z]:\/|^\//i.test(href) ? linkHrefFor(href, saved) : href)) > 0) {
+        const again = await window.napkin.saveBook(saved, this.store.book);
+        if (!again.ok) {
+          this.toast(again.error ?? 'Could not save sketch book.');
+          return false;
+        }
+      }
+      this.store.markSaved(saved);
       this.toast(`Saved ${this.store.displayName}.`);
       return true;
     }
     this.toast(result.error ?? 'Could not save sketch book.');
     return false;
+  }
+
+  // ---- Linked Markdown files (core/markdown-link.ts) ----------------------------------------------
+
+  /** The linked Markdown files that could not be read, which keep their last copy and show it in their Layers row. */
+  private readonly missingLinks = new Set<string>();
+  /** What the watch was last set to: the book's path and its files. */
+  private markdownWatchKey = '';
+
+  /** The linked Markdown files the whole book holds, each once. */
+  private bookMarkdownHrefs(): string[] {
+    return [...new Set(this.store.book.sketches.flatMap((sketch) => markdownLinkHrefs(sketch.strokes)))];
+  }
+
+  /** Tells main which files to watch, when the book's linked files or its place have changed. */
+  private syncMarkdownWatch(): void {
+    const hrefs = this.bookMarkdownHrefs();
+    const key = JSON.stringify([this.store.filePath, hrefs]);
+    if (key === this.markdownWatchKey) return;
+    this.markdownWatchKey = key;
+    for (const href of [...this.missingLinks]) if (!hrefs.includes(href)) this.missingLinks.delete(href);
+    try {
+      window.napkin.watchMarkdownLinks(hrefs, this.store.filePath);
+    } catch {
+      // Outside Electron there is nothing to watch.
+    }
+  }
+
+  /**
+   * Reads linked Markdown files again - `hrefs`, or every one the book holds
+   * - and has their texts and papers follow them, on every page. As a book
+   * opens there is no history step and the book stays as saved; a file that
+   * changes while it is open is one undo step, Update link. A file that
+   * cannot be read keeps its last copy, is said once, and shows missing in
+   * its Layers row until it can be read again.
+   */
+  private async followMarkdownLinks(hrefs: readonly string[] | null, history: boolean): Promise<void> {
+    const held = this.bookMarkdownHrefs();
+    const wanted = (hrefs ?? held).filter((href) => held.includes(href));
+    if (wanted.length === 0) return;
+    let reads: Array<{ href: string; text: string | null }>;
+    try {
+      reads = await window.napkin.readMarkdownLinks(wanted, this.store.filePath);
+    } catch {
+      return;
+    }
+    const texts = new Map(reads.map((read) => [read.href, read.text]));
+    for (const { href, text } of reads) {
+      if (text !== null) {
+        this.missingLinks.delete(href);
+        continue;
+      }
+      if (this.missingLinks.has(href)) continue;
+      this.missingLinks.add(href);
+      this.toast(`${linkName(href)} could not be read: its text keeps its last copy, and follows the file again once it is back.`);
+    }
+    const pages = new Map<string, Stroke[]>();
+    for (const sketch of this.store.book.sketches) {
+      const followed = followMarkdownPage(sketch.strokes, (href) => texts.get(href), { measure: this.surface.typeMeasure });
+      if (followed.changed) pages.set(sketch.id, followed.strokes);
+    }
+    if (pages.size > 0) {
+      if (this.typeEditor.active) this.typeEditor.end();
+      if (history) this.recordAs('Update link', () => this.store.followLinks(pages, true));
+      else this.store.followLinks(pages, false);
+      this.renderThumbnails();
+    }
+    this.renderLayers();
   }
 
   // ---- Export --------------------------------------------------------------
@@ -12098,12 +12193,16 @@ class App {
       const linked = linkedOn.get(layer.id);
       if (linked?.link) {
         const mark = document.createElement('span');
-        mark.className = 'layer-link-badge';
-        mark.textContent = 'link';
-        mark.title = isMarkdownLink(linked)
-          ? `Follows ${linkName(linked.link.href)}: edit it there. Type > Embed Markdown makes it a copy of its own`
-          : `A linked file: ${linkName(linked.link.href)}`;
+        const missing = isMarkdownLink(linked) && this.missingLinks.has(linked.link.href);
+        mark.className = missing ? 'layer-link-badge is-missing' : 'layer-link-badge';
+        mark.textContent = missing ? 'missing' : 'link';
+        mark.title = missing
+          ? `${linkName(linked.link.href)} cannot be read: the text keeps its last copy, and follows the file again once it is back`
+          : isMarkdownLink(linked)
+            ? `Follows ${linkName(linked.link.href)}: edit it there. Type > Embed Markdown makes it a copy of its own`
+            : `A linked file: ${linkName(linked.link.href)}`;
         row.classList.add('is-linked');
+        row.classList.toggle('is-link-missing', missing);
         name.after(mark);
       }
       // A blended layer's row carries a mark of two circles mixing, before
@@ -14864,6 +14963,13 @@ class App {
         focus: document.activeElement?.id ?? null,
       }),
       activeLayerId: (): string => this.store.activeLayer.id,
+      // The linked Markdown files that could not be read, the ones main watches now, and whether the book has changed since saved.
+      markdownLinks: () => ({
+        missing: [...this.missingLinks],
+        watched: JSON.parse(this.markdownWatchKey || '[null, []]')[1] as string[],
+        dirty: this.store.dirty,
+        canUndo: this.store.canUndo,
+      }),
       // The layers of the page in view, bottom first, as the page holds them.
       layerRows: () =>
         this.store.sketch.layers.map((layer) => ({

@@ -668,10 +668,15 @@ Inlining also keeps it vector, so it scales without going soft.</p>
 writes. Values are read unescaped, so a family written as
 <code>&amp;quot;Helvetica Neue&amp;quot;, Arial</code> is one family and <code>&amp;amp;</code> in a text is an
 ampersand. Nested <code>&lt;g&gt;</code> transforms and opacities are composed and applied. A
-path's elliptical arcs are traced as cubics, since a composition's own path
-data has none. A gradient is drawn as its first stop's color, and says so in
-<code>notes</code>; <code>&lt;use&gt;</code> references, patterns, filters, masks, clip paths and sheared
-transforms land in <code>notes</code> rather than being approximated.</p>
+text's <code>&lt;tspan&gt;</code> runs, as a type engine writes a styled or wrapped text - the
+SVG <code>drawMarkdown</code> writes among them - are each a text element where the run
+was set, in its own size, family, weight, slant, fill, spacing and
+decoration over the text's, so the words stay text. A run with no <code>x</code> of its
+own joins the run before it, and says so. A path's elliptical arcs are traced
+as cubics, since a composition's own path data has none. A gradient is drawn
+as its first stop's color, and says so in <code>notes</code>; <code>&lt;use&gt;</code> references,
+patterns, filters, masks, clip paths, sheared transforms and text set along a
+path land in <code>notes</code> rather than being approximated.</p>
 <h4 id="when-nothing-is-configured">When nothing is configured<a class="anchor" href="#when-nothing-is-configured" aria-label="Link to this section">#</a></h4>
 <pre><code class="language-ts">brandMark(design, box, { label: 'Acme Corp', accent: '#4cae50', paper: '#ffffff' });</code></pre>
 <p>A slot with no asset behind it is filled with a mark in the design language - a

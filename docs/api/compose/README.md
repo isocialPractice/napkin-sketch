@@ -797,10 +797,15 @@ It handles `rect`, `circle`, `ellipse`, `line`, `polygon`, `polyline`, `path`,
 writes. Values are read unescaped, so a family written as
 `&quot;Helvetica Neue&quot;, Arial` is one family and `&amp;` in a text is an
 ampersand. Nested `<g>` transforms and opacities are composed and applied. A
-path's elliptical arcs are traced as cubics, since a composition's own path
-data has none. A gradient is drawn as its first stop's color, and says so in
-`notes`; `<use>` references, patterns, filters, masks, clip paths and sheared
-transforms land in `notes` rather than being approximated.
+text's `<tspan>` runs, as a type engine writes a styled or wrapped text - the
+SVG `drawMarkdown` writes among them - are each a text element where the run
+was set, in its own size, family, weight, slant, fill, spacing and
+decoration over the text's, so the words stay text. A run with no `x` of its
+own joins the run before it, and says so. A path's elliptical arcs are traced
+as cubics, since a composition's own path data has none. A gradient is drawn
+as its first stop's color, and says so in `notes`; `<use>` references,
+patterns, filters, masks, clip paths, sheared transforms and text set along a
+path land in `notes` rather than being approximated.
 
 #### When nothing is configured
 

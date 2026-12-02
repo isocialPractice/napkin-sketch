@@ -21,7 +21,10 @@ Reminders for the Markdown and code readers: the entry, the calls that read with
 | `markdownScript(source, options?)` | `{ script, diagnostics, page, bodyLine }`: the napkin script it becomes |
 | `readMarkdownFile(source, options?)` | `{ body, bodyLine, page, background, size, margin, font, given, diagnostics }` |
 | `options.size`, `options.margin` | The defaults for what the front matter leaves out: 16 and 40 |
-| `options.measure` | What the fit measures with: the built-in face's unless given |
+| `options.measure` | What the fit measures with, and `drawMarkdown` lays the text out with: the built-in face's unless given |
+| `options.inks` | `text`, `heading`, `rule`, `code`, `codeHighlight`, `codeText`, `panel`, `codeColors`, `quote`, `link`: each optional, Markdown Flow's own unless given |
+| `options.codeFont` | The family inline code and code blocks are set in, and fitted in |
+| Placed with `placeBrand` | Every run stays text, where it was set; place a page with no `markdown-overflow` |
 
 ## Front matter
 

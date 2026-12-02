@@ -196,6 +196,47 @@ every length in pixels. The fit lays the text out with `options.measure`, the
 built-in face's unless given, and rounds up to whole pixels; `options.size` and
 `options.margin` are the defaults for what the front matter leaves out.
 
+`drawMarkdown` draws with the same measure it fitted with, so a page that fits
+in a caller's face is the page drawn: its lines break where that face breaks
+them, and a measure whose widths are the face's own (`exact`) pins each
+character. Two more options set the file in a caller's look:
+
+```ts
+const { svg } = drawMarkdown(source, {
+  measure,
+  codeFont: '"Helvetica Neue", Arial, sans-serif',
+  inks: { text: '#414143', heading: '#1f3a5f', rule: '#c9ced6', panel: '#f2f4f7', codeColors: { keyword: '#8a1c3c' } },
+});
+```
+
+| Ink | What it colors | In the script |
+| --- | --- | --- |
+| `text` | Paragraphs, list items and their markers, tables | `color` |
+| `heading` | Every heading, levels 1 to 6 | A `textconfig` a level |
+| `code`, `codeHighlight` | Inline code, and its background | `textconfig "Markdown Code"` |
+| `codeText` | A code block's characters where no accent colors them | `textconfig "Markdown Code Block"` |
+| `quote`, `link` | A quote's text, a link's text | Their `textconfig` |
+| `rule` | The rule under headings 1 and 2, a quote's bar, a horizontal rule | Drawn only |
+| `panel` | A code block's panel | Drawn only |
+| `codeColors` | A code block's accent colors, by role (`keyword`, `string`, `number`, `comment`, `title`, `type`, `tag`, `addition`, `deletion`) | Drawn only |
+
+Each ink is optional, and one not given keeps Markdown Flow's own. The inks
+with a word in the script are written into it, before the text, each
+`textconfig` carrying what Markdown Flow makes its configuration with - a
+heading's bold, code's face and background - with the ink over it. `rule`,
+`panel` and `codeColors` have none, so `drawMarkdown` draws them and the script
+leaves them out. A role `codeColors` leaves out keeps the accent theme's: the
+one for `panel` when a panel is given, so code on a dark panel is colored for
+it. `codeFont` sets inline code and code blocks in a family of the caller's,
+and the fit measures them in it. An ink that is not a color, or a role that is
+not one, is thrown as a `TypeError`.
+
+Placed in a composition with `placeBrand` or `inlineSvg`, the SVG keeps its
+words as text: each run of it becomes a text element where it was set, in its
+own size, face and ink. `placeBrand` does not clip, so place a page that fits:
+step `size` down while `markdownScript(source, options)` says
+`markdown-overflow`, which needs no SVG and costs about a millisecond a call.
+
 Every diagnostic is at a line of the Markdown file: the front matter's at its
 key, and what running the script reports at the body's first line, since the
 whole body is one text. All three of the file's own codes are warnings, and the

@@ -3,9 +3,11 @@
  * the picture and what was wrong with the script, and nothing in between.
  */
 
+import { sketchToSvg } from '../sketch-svg.js';
+import type { TypeMeasure } from '../type/measure.js';
 import { evaluate, type Box, type EvaluateOptions, type ScriptSource } from './evaluate.js';
 import type { Diagnostic } from './instructions.js';
-import { renderSketch, type RenderCrop } from './render.js';
+import { renderBox, renderSketch, type RenderCrop } from './render.js';
 
 /** How {@link drawSvg} runs a script and writes its first page. */
 export interface DrawSvgOptions extends EvaluateOptions {
@@ -42,6 +44,26 @@ export function drawSvg(source: ScriptSource, options: DrawSvgOptions = {}): Dra
     crop: crop ?? result.output.crop,
     registration: registration ?? result.output.registration,
     transparent,
+  });
+  return { ok: result.ok, svg, diagnostics: result.diagnostics };
+}
+
+/**
+ * {@link drawSvg}, its text laid out with `measure` rather than the built-in
+ * face's: where its lines break, and where each run lands. `drawMarkdown`
+ * draws with it, so the page its fit measured is the page it draws. With no
+ * measure it is `drawSvg` itself.
+ */
+export function drawSvgMeasured(source: ScriptSource, options: DrawSvgOptions, measure: TypeMeasure | undefined): DrawSvgResult {
+  if (!measure) return drawSvg(source, options);
+  const { crop, registration, transparent, ...run } = options;
+  const result = evaluate(source, run);
+  const sketch = result.book.sketches[0];
+  const box = renderBox(sketch, { crop: crop ?? result.output.crop, registration: registration ?? result.output.registration });
+  const svg = sketchToSvg(sketch, {
+    ...(box ? { crop: { minX: box.x, minY: box.y, maxX: box.x + box.width, maxY: box.y + box.height } } : {}),
+    transparent,
+    typeMeasure: measure,
   });
   return { ok: result.ok, svg, diagnostics: result.diagnostics };
 }

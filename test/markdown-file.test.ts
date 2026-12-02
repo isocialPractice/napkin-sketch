@@ -220,6 +220,81 @@ test('the fit measures with the measure given', () => {
   assert.equal(twice.page.height, built.page.height);
 });
 
+test('drawMarkdown draws with the measure it fitted with, so a text that fits is drawn on its page', () => {
+  // A face half again as wide: the built-in face breaks the lines where this one would not.
+  const wide: TypeMeasure = { ...HEADLESS_MEASURE, id: 'wide', width: (text, font) => 1.5 * HEADLESS_MEASURE.width(text, font) };
+  const source = '---\npage: 300 400\nbackground: none\n---\n- Widgets from Acme Corp\n- Gadgets from Contoso\n- Sprockets from Northwind Traders';
+  const baselines = (svg: string): number[] => [...new Set([...svg.matchAll(/<tspan x="[\d.]+" y="([\d.]+)"/g)].map((m) => Number(m[1])))];
+  const built = drawMarkdown(source, { margin: 20 });
+  const fitted = drawMarkdown(source, { margin: 20, measure: wide });
+  assert.deepEqual([built.diagnostics, fitted.diagnostics], [[], []]);
+  const run = evaluate(fitted.script);
+  const lines = layoutType(run.book.sketches[0].strokes.find((stroke) => stroke.tool === 'text')!, wide).lines.length;
+  assert.equal(baselines(fitted.svg).length, lines, 'one baseline a line the wide face lays out');
+  assert.ok(baselines(fitted.svg).length > baselines(built.svg).length, 'more lines than the built-in face breaks it into');
+  assert.equal(drawMarkdown(source, { margin: 20, measure: HEADLESS_MEASURE }).svg, built.svg, 'the built-in measure draws what no measure does');
+});
+
+test("inks reach every part: the text's in the script, as its own color and textconfig lines; the rules, the panel and code's accents in the drawing", () => {
+  const inks = {
+    text: '#414143',
+    heading: '#0b3d91',
+    rule: '#8a8f98',
+    code: '#7a1f00',
+    codeHighlight: '#fdf2e9',
+    codeText: '#102030',
+    panel: '#e8eef5',
+    codeColors: { keyword: '#5b2a86' },
+    quote: '#5a4a3a',
+    link: '#00607a',
+  };
+  const source = '---\npage: 480\nbackground: none\n---\n## Acme Corp\n\nPick `one`, or [all](https://example.com).\n\n> Quoted\n\n```js\nconst total = 1;\n```';
+  const made = markdownScript(source, { inks, codeFont: 'Georgia' });
+  const lines = made.script.split('\n');
+  assert.ok(lines.includes('color #414143'));
+  assert.ok(lines.includes('textconfig "Markdown Heading 2" face "Bold" color #0b3d91'), 'a heading keeps its bold');
+  assert.ok(lines.includes('textconfig "Markdown Code" highlight #fdf2e9 family "Georgia" color #7a1f00'), lines.join('\n'));
+  assert.ok(lines.includes('textconfig "Markdown Code Block" family "Georgia" color #102030'));
+  assert.ok(lines.includes('textconfig "Markdown Quote" color #5a4a3a'));
+  assert.ok(lines.includes('textconfig "Markdown Link" underline color #00607a'), 'a link keeps its line');
+  assert.ok(lines.findIndex((line) => line.startsWith('text ')) > lines.findIndex((line) => line.startsWith('textconfig')), 'every ink comes before the text');
+  assert.doesNotMatch(made.script, /#8a8f98|#e8eef5|#5b2a86/, 'the rule, the panel and the accents have no word in the script');
+
+  const result = drawMarkdown(source, { inks, codeFont: 'Georgia' });
+  assert.deepEqual([result.ok, result.diagnostics], [true, []]);
+  assert.equal(result.script, made.script);
+  const fills = new Set([...result.svg.matchAll(/fill="(#[0-9a-f]{6})"/g)].map((m) => m[1]));
+  for (const ink of ['#414143', '#0b3d91', '#8a8f98', '#7a1f00', '#fdf2e9', '#e8eef5', '#5b2a86', '#5a4a3a', '#00607a']) assert.ok(fills.has(ink), `${ink} is drawn`);
+  for (const own of ['#1f2328', '#d0d7de', '#f6f8fa', '#eff1f3', '#cf222e', '#57606a', '#0969da']) assert.ok(!fills.has(own), `Markdown Flow's own ${own} is not`);
+  assert.match(result.svg, /<path d="[^"]*C[^"]*Z" fill="#e8eef5"\/>/, 'the panel in its ink');
+
+  // A panel alone takes code's accents for it: a dark panel, Napkin Dark's.
+  const dark = drawMarkdown(source, { inks: { panel: '#1c2128' } }).svg;
+  assert.match(dark, /fill="#ff7b72">const</, "Napkin Dark's keyword on a dark panel");
+  // And with no inks, nothing moves.
+  assert.equal(drawMarkdown(source).svg, drawMarkdown(source, { inks: {} }).svg);
+  assert.equal(markdownScript(source).script, markdownScript(source, { inks: {} }).script);
+});
+
+test('an ink that is not a color, a role that is not one, or a code face with no name is thrown', () => {
+  assert.throws(() => drawMarkdown('Hi', { inks: { panel: 'not a color' } }), /drawMarkdown: inks\.panel is not a color/);
+  assert.throws(() => markdownScript('Hi', { inks: { text: 'nope' } }), /markdownScript: inks\.text is not a color/);
+  assert.throws(() => drawMarkdown('Hi', { inks: { codeColors: { variable: '#000000' } as never } }), /inks\.codeColors\.variable is not an accent role/);
+  assert.throws(() => drawMarkdown('Hi', { codeFont: ' ' }), /codeFont names no family/);
+});
+
+test("a Markdown file's SVG placed in a composition keeps every word as text", async () => {
+  const { createComposition, placeBrand } = await import('../src/core/graphic-design/index.js');
+  const { svg } = drawMarkdown('---\npage: 480 320\nbackground: none\n---\n## Acme Corp\n\nWidgets *up*, gadgets `steady`.\n\n- One\n- Two');
+  const page = createComposition({ width: 480, height: 320 });
+  const placed = placeBrand(page, { x: 0, y: 0, width: 480, height: 320 }, { kind: 'vector', svg }, { name: 'notes' });
+  assert.deepEqual([placed.mode, placed.notes], ['vector', []]);
+  const out = page.toSVG();
+  for (const word of ['Acme Corp', 'Widgets ', 'up', 'steady', 'One', 'Two']) assert.match(out, new RegExp(`<text[^>]*><tspan[^>]*>${word}</tspan></text>`), word);
+  assert.match(out, /font-weight="700"[^>]*><tspan[^>]*>Acme Corp/, 'the heading stays bold');
+  assert.match(out, /font-style="italic"[^>]*><tspan[^>]*>up</, 'the emphasis stays italic');
+});
+
 test("an import is the marks the file's page holds, where it holds them, for a new layer named after the file", () => {
   // Raw Data, a fixed page with a background: the paper's rectangle at the top-left, then the area text at the margin.
   const raw = markdownImportMarks(NOTES, { fileName: 'notes.md', mode: 'raw' });

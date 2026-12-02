@@ -399,7 +399,7 @@ test('napkin-sketch/markdown draws a whole Markdown file: drawMarkdown, markdown
     assert.ok(entry.values.includes(name), `the subpath exports ${name}`);
     assert.ok(!exportsOf('src/api/index.ts').values.includes(name), `and the barrel does not: ${name} needs marked's lexer to draw`);
   }
-  for (const name of ['MarkdownFile', 'MarkdownFileOptions', 'MarkdownScript']) assert.ok(entry.types.includes(name), `and the type ${name}`);
+  for (const name of ['MarkdownFile', 'MarkdownFileOptions', 'MarkdownInks', 'MarkdownScript', 'MarkdownScriptOptions']) assert.ok(entry.types.includes(name), `and the type ${name}`);
   const markdown = await import('../src/markdown/index.js');
   const notes = '---\npage: 480 320\nbackground: "#ffffff"\n---\n## Acme Corp\n\n- Widgets up';
   const drawn = markdown.drawMarkdown(notes);

@@ -206,6 +206,42 @@ text &quot;&lt;!-- notes.md --&gt;\n## Acme Corp\n\n- Widgets up\n- Gadgets stea
 every length in pixels. The fit lays the text out with <code>options.measure</code>, the
 built-in face's unless given, and rounds up to whole pixels; <code>options.size</code> and
 <code>options.margin</code> are the defaults for what the front matter leaves out.</p>
+<p><code>drawMarkdown</code> draws with the same measure it fitted with, so a page that fits
+in a caller's face is the page drawn: its lines break where that face breaks
+them, and a measure whose widths are the face's own (<code>exact</code>) pins each
+character. Two more options set the file in a caller's look:</p>
+<pre><code class="language-ts">const { svg } = drawMarkdown(source, {
+  measure,
+  codeFont: '&quot;Helvetica Neue&quot;, Arial, sans-serif',
+  inks: { text: '#414143', heading: '#1f3a5f', rule: '#c9ced6', panel: '#f2f4f7', codeColors: { keyword: '#8a1c3c' } },
+});</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Ink</th><th>What it colors</th><th>In the script</th></tr></thead>
+<tbody>
+<tr><td><code>text</code></td><td>Paragraphs, list items and their markers, tables</td><td><code>color</code></td></tr>
+<tr><td><code>heading</code></td><td>Every heading, levels 1 to 6</td><td>A <code>textconfig</code> a level</td></tr>
+<tr><td><code>code</code>, <code>codeHighlight</code></td><td>Inline code, and its background</td><td><code>textconfig &quot;Markdown Code&quot;</code></td></tr>
+<tr><td><code>codeText</code></td><td>A code block's characters where no accent colors them</td><td><code>textconfig &quot;Markdown Code Block&quot;</code></td></tr>
+<tr><td><code>quote</code>, <code>link</code></td><td>A quote's text, a link's text</td><td>Their <code>textconfig</code></td></tr>
+<tr><td><code>rule</code></td><td>The rule under headings 1 and 2, a quote's bar, a horizontal rule</td><td>Drawn only</td></tr>
+<tr><td><code>panel</code></td><td>A code block's panel</td><td>Drawn only</td></tr>
+<tr><td><code>codeColors</code></td><td>A code block's accent colors, by role (<code>keyword</code>, <code>string</code>, <code>number</code>, <code>comment</code>, <code>title</code>, <code>type</code>, <code>tag</code>, <code>addition</code>, <code>deletion</code>)</td><td>Drawn only</td></tr>
+</tbody></table></div>
+<p>Each ink is optional, and one not given keeps Markdown Flow's own. The inks
+with a word in the script are written into it, before the text, each
+<code>textconfig</code> carrying what Markdown Flow makes its configuration with - a
+heading's bold, code's face and background - with the ink over it. <code>rule</code>,
+<code>panel</code> and <code>codeColors</code> have none, so <code>drawMarkdown</code> draws them and the script
+leaves them out. A role <code>codeColors</code> leaves out keeps the accent theme's: the
+one for <code>panel</code> when a panel is given, so code on a dark panel is colored for
+it. <code>codeFont</code> sets inline code and code blocks in a family of the caller's,
+and the fit measures them in it. An ink that is not a color, or a role that is
+not one, is thrown as a <code>TypeError</code>.</p>
+<p>Placed in a composition with <code>placeBrand</code> or <code>inlineSvg</code>, the SVG keeps its
+words as text: each run of it becomes a text element where it was set, in its
+own size, face and ink. <code>placeBrand</code> does not clip, so place a page that fits:
+step <code>size</code> down while <code>markdownScript(source, options)</code> says
+<code>markdown-overflow</code>, which needs no SVG and costs about a millisecond a call.</p>
 <p>Every diagnostic is at a line of the Markdown file: the front matter's at its
 key, and what running the script reports at the body's first line, since the
 whole body is one text. All three of the file's own codes are warnings, and the

@@ -221,6 +221,57 @@ test('an escaped value in a placed SVG is read unescaped, and written back escap
   assert.doesNotMatch(svg, /&amp;(quot|amp);/, 'nothing should be escaped twice');
 });
 
+test("a text's runs are each a text element where the run was placed, in its own style over the text's", () => {
+  // A type engine writes a styled or wrapped text as one `<text>` of
+  // `<tspan>` runs, each at its own place. Skipped, every word of a placed
+  // Markdown page was lost; read as one run, they would land on one line.
+  const NOTE =
+    '<svg viewBox="0 0 400 100">' +
+    '<text x="0" y="20" font-family="Arial" font-size="16" fill="#1f2328" xml:space="preserve">' +
+    '<tspan x="0" y="20" font-size="24" font-weight="700">Notes</tspan>\n  ' +
+    '<tspan x="0" y="50">Pick an </tspan>' +
+    '<tspan x="60" y="50" font-style="italic" fill="#c0392b">element</tspan>' +
+    '<tspan x="120" y="50"> </tspan>' +
+    '<tspan x="0" y="80" font-family="Consolas, monospace" letter-spacing="0.5" text-decoration="underline">code</tspan>' +
+    '<tspan>, then</tspan>' +
+    '</text></svg>';
+  const inlined = inlineSvg(NOTE);
+  assert.ok(inlined);
+  const group = inlined.elements[0];
+  assert.equal(group.type, 'group', 'several runs come back as one group');
+  if (group.type !== 'group') return;
+  const runs = group.children.map((el) => {
+    assert.equal(el.type, 'text');
+    const { x, y, text, fontSize, fontFamily, fontWeight, fontStyle, fill, letterSpacing, decoration } = el as unknown as Record<string, unknown>;
+    return { x, y, text, fontSize, fontFamily, fontWeight, fontStyle, fill, letterSpacing, decoration };
+  });
+  const base = { fontFamily: 'Arial', fontWeight: undefined, fontStyle: undefined, fill: '#1f2328', letterSpacing: undefined, decoration: undefined };
+  assert.deepEqual(runs, [
+    { ...base, x: 0, y: 20, text: 'Notes', fontSize: 24, fontWeight: 700 },
+    { ...base, x: 0, y: 50, text: 'Pick an ', fontSize: 16 },
+    { ...base, x: 60, y: 50, text: 'element', fontSize: 16, fontStyle: 'italic', fill: '#c0392b' },
+    { ...base, x: 0, y: 80, text: 'code, then', fontSize: 16, fontFamily: 'Consolas, monospace', letterSpacing: 0.5, decoration: 'underline' },
+  ]);
+  assert.ok(
+    inlined.notes.some((n) => n.includes('no x of its own')),
+    'a run with no place of its own is joined to the one before it, and said'
+  );
+
+  const page = createComposition({ width: 400, height: 100 });
+  placeBrand(page, { x: 0, y: 0, width: 400, height: 100 }, { kind: 'vector', svg: NOTE }, { name: 'note' });
+  const svg = page.toSVG();
+  for (const word of ['Notes', 'Pick an ', 'element', 'code, then']) assert.match(svg, new RegExp(`<text[^>]*><tspan[^>]*>${word}</tspan></text>`));
+
+  // One run alone is a text of its own, with the text's id.
+  const one = inlineSvg('<svg viewBox="0 0 100 20"><text id="t" x="0" y="15"><tspan x="4" y="15">Hi</tspan></text></svg>');
+  assert.deepEqual(one?.elements.map((el) => [el.type, el.id, (el as { x?: number }).x]), [['text', 't', 4]]);
+
+  // Along a path is not a straight run, so it is said and skipped.
+  const along = inlineSvg('<svg viewBox="0 0 100 20"><text><textPath href="#p"><tspan>Around</tspan></textPath></text></svg>');
+  assert.equal(along?.elements.length, 0);
+  assert.ok(along?.notes.some((n) => n.includes('along a path')));
+});
+
 test('a transform on the shape itself survives, not just one on its group', () => {
   // An editor writes `translate(...) rotate(...)` straight onto a rotated rect
   // as often as it wraps one in a `<g>`. Reading only the group's transform

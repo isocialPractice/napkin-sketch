@@ -141,8 +141,8 @@
       "kind": "verbose",
       "title": "The graphic design API",
       "summary": "Build a graphic design composition out of simple elements - rectangles, circles, ellipses, triangles, polygons, lines, paths, text, placed media and clipping masks, painted in flat colors or gradients, with effects and blend modes - and render it to **SVG** or **PNG**.",
-      "lines": 1069,
-      "tokens": 11988
+      "lines": 1074,
+      "tokens": 12079
     },
     {
       "path": "docs/api/compose/QUICKSTART.md",
@@ -249,8 +249,8 @@
       "kind": "verbose",
       "title": "Markdown Flow and Clean Language Accents",
       "summary": "`@isocialpractice/napkin-sketch/markdown` gives `@isocialpractice/napkin-sketch` its readers: marked's lexer, so a Markdown Flow text draws as its Markdown renders, and highlight.js, so code is colored as its language reads it. This page is the reference for that entry, for the calls in `@isocialpractice/napkin-sketch` that read with what it gives, for drawing a whole Markdown file, and for installing a language beyond the 36 common ones.",
-      "lines": 354,
-      "tokens": 4169
+      "lines": 395,
+      "tokens": 4770
     },
     {
       "path": "docs/api/markdown/QUICKSTART.md",
@@ -267,8 +267,8 @@
       "kind": "cheatsheet",
       "title": "Markdown Flow and Clean Language Accents: cheatsheet",
       "summary": "Reminders for the Markdown and code readers: the entry, the calls that read with it, whole Markdown files, languages and themes.",
-      "lines": 97,
-      "tokens": 1248
+      "lines": 100,
+      "tokens": 1353
     },
     {
       "path": "docs/api/engines/README.md",

@@ -80,6 +80,6 @@ export function markdownToType(source: string, theme: MarkdownTheme = MARKDOWN_T
 
 export { MARKDOWN_CONFIG_NAMES, MARKDOWN_THEME, markdownEnter };
 export { drawMarkdown, markdownScript, readMarkdownFile } from '../core/script/markdown-file.js';
-export type { MarkdownFile, MarkdownFileOptions, MarkdownScript } from '../core/script/markdown-file.js';
+export type { MarkdownFile, MarkdownFileOptions, MarkdownInks, MarkdownScript, MarkdownScriptOptions } from '../core/script/markdown-file.js';
 export type { AccentLanguageDefinition } from './highlight.js';
 export type { MarkdownBlock, MarkdownLexer, MarkdownOptions, MarkdownTheme, MarkdownToken, MarkdownType } from '../api/index.js';

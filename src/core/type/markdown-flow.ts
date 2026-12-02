@@ -38,7 +38,18 @@
  */
 
 import type { Stroke } from '../types.js';
-import { ACCENT_THEMES, accentGeneration, accentHighlighter, accentShown, currentAccentTheme, hljsHtmlToRuns, type AccentTheme } from './accents.js';
+import {
+  ACCENT_THEMES,
+  accentGeneration,
+  accentHighlighter,
+  accentOptions,
+  accentShown,
+  accentThemeFor,
+  currentAccentTheme,
+  hljsHtmlToRuns,
+  type AccentRole,
+  type AccentTheme,
+} from './accents.js';
 import { HEADLESS_MEASURE, type TypeFont, type TypeMeasure } from './measure.js';
 import {
   DEFAULT_CHAR,
@@ -1039,6 +1050,52 @@ interface ShownKept {
   shown: MarkdownShown;
 }
 
+/**
+ * What a draw sets every Markdown Flow text's rules and code blocks in, over
+ * the theme and the accent theme: the rule under a heading, a quote's bar and
+ * a horizontal rule; a code block's panel; and its accent colors, by role.
+ * A role not given keeps the accent theme's - the one for the panel when a
+ * panel is given, so code stays readable on it.
+ */
+export interface MarkdownLook {
+  rule?: string;
+  panel?: string;
+  codeColors?: Partial<Record<AccentRole, string>>;
+}
+
+let look: MarkdownLook | null = null;
+let lookKey = '';
+
+/**
+ * Runs `make` with every Markdown Flow text shown in `next`, then puts back
+ * what was. Null, or nothing given, is the theme's own look.
+ */
+export function withMarkdownLook<T>(next: MarkdownLook | null, make: () => T): T {
+  const was = { look, lookKey };
+  const given = next && (next.rule !== undefined || next.panel !== undefined || (next.codeColors && Object.keys(next.codeColors).length > 0)) ? next : null;
+  look = given;
+  lookKey = given ? JSON.stringify([given.rule ?? null, given.panel ?? null, given.codeColors ?? null]) : '';
+  try {
+    return make();
+  } finally {
+    look = was.look;
+    lookKey = was.lookKey;
+  }
+}
+
+/** The theme as the look in force sets its rules. */
+function lookedTheme(): MarkdownTheme {
+  if (look?.rule === undefined) return MARKDOWN_THEME;
+  return { ...MARKDOWN_THEME, quoteBar: look.rule, rule: look.rule, headingRule: { ...MARKDOWN_THEME.headingRule, color: look.rule } };
+}
+
+/** The accent theme as the look in force sets a code block's panel and colors. */
+function lookedAccent(theme: AccentTheme): AccentTheme {
+  if (!look || (look.panel === undefined && look.codeColors === undefined)) return theme;
+  const from = look.panel !== undefined ? accentThemeFor(look.panel, accentOptions().theme) : theme;
+  return { ...from, shade: look.panel ?? from.shade, colors: { ...from.colors, ...look.codeColors } };
+}
+
 /** What has been shown of each text, by measure and by what is shown as source; a few each. */
 const shownKept = new WeakMap<Stroke, Map<string, ShownKept>>();
 const SHOWN_KEPT = 6;
@@ -1077,8 +1134,8 @@ export function markdownShown(stroke: Stroke, measure: TypeMeasure | null = null
   const source = stroke.text ?? '';
   const lexed = lexedOf(stroke, registered);
   const stretch = reveal ? markdownReveal(stroke.id) : null;
-  const accentTheme = currentAccentTheme();
-  const key = `${measure?.id ?? ''}|${accentTheme.id}|${revealKey(lexed.read.units, stretch, source.length)}`;
+  const accentTheme = lookedAccent(currentAccentTheme());
+  const key = `${measure?.id ?? ''}|${accentTheme.id}|${lookKey}|${revealKey(lexed.read.units, stretch, source.length)}`;
   let byKey = shownKept.get(stroke);
   const was = byKey?.get(key);
   if (
@@ -1093,7 +1150,7 @@ export function markdownShown(stroke: Stroke, measure: TypeMeasure | null = null
   ) {
     return was.shown;
   }
-  const md = render(source, lexed.read, MARKDOWN_THEME, { configs: spec.configs ?? [], reveal: stretch, base: baseAttrs(stroke), measure, accentTheme });
+  const md = render(source, lexed.read, lookedTheme(), { configs: spec.configs ?? [], reveal: stretch, base: baseAttrs(stroke), measure, accentTheme });
   // What the source's characters have of their own - set in the Type panel - over the Markdown's.
   const own = new Array<Partial<CharAttrs> | undefined>(source.length);
   for (const run of spec.runs ?? []) for (let i = run.start; i < run.end && i < source.length; i++) own[i] = run.attrs;

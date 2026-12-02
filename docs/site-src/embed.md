@@ -90,7 +90,7 @@ composition API, auto-sharpen and the engines the tools stand on are each an
 entry of their own.
 
 ```ts
-import { createComposition } from '@isocialpractice/napkin-sketch/graphic-design'; // about 49 KB gzipped
+import { createComposition } from '@isocialpractice/napkin-sketch/graphic-design'; // about 50 KB gzipped
 import { sharpenStrokes } from '@isocialpractice/napkin-sketch/sharpen';            // about 6 KB
 import { booleanOp, createSketch } from '@isocialpractice/napkin-sketch/engines';   // about 123 KB
 ```

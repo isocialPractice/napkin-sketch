@@ -70,6 +70,15 @@ bullets and task boxes.
   `# linked:` comment above it.
 - **Three diagnostic codes**, all warnings: `front-matter-key`,
   `front-matter-value` and `markdown-overflow`.
+- **A Markdown file in a caller's face and inks.** `drawMarkdown` lays its
+  text out with the `measure` it fits with, so a page that fits in the
+  caller's face is the page drawn. `inks` colors every part - the text, the
+  headings, the rules, inline code and its background, a code block's text,
+  panel and accent colors, quotes and links - each optional, and `codeFont`
+  sets code in a family of the caller's, on `drawMarkdown` and
+  `markdownScript`. The text's inks are written into the script as its own
+  `color` and `textconfig` lines; the rules, the panel and the accents are
+  drawn. An ink that is not a color is thrown.
 
 ### Changed
 
@@ -85,8 +94,10 @@ bullets and task boxes.
   them, and show as typed, muted, while the caret is in one.
 - **The README** opens with its documentation link and a Getting Started
   section, with the rest as it was.
-- **`@isocialpractice/napkin-sketch/markdown`** costs a page 331.6 KB gzipped, up from
+- **`@isocialpractice/napkin-sketch/markdown`** costs a page 333.4 KB gzipped, up from
   328.0 KB.
+- **`@isocialpractice/napkin-sketch/graphic-design`** costs a page 50.5 KB gzipped, up
+  from 49.8 KB, for the styled text a placed SVG keeps.
 - **The language cheatsheet** folds its one-row In code table into its
   Syntax table.
 
@@ -95,6 +106,11 @@ bullets and task boxes.
 - **A PNG of a list draws its markers.** The built-in face now draws the
   bullets, the dash and the tick the Type panel offers, and a task's open
   and ticked boxes, which a PNG set in it left out.
+- **A placed SVG keeps its styled text.** `placeBrand` and `inlineSvg` read a
+  text's `<tspan>` runs, each a text element where the run was set, in its
+  own size, face, ink, spacing and decoration, where they skipped the whole
+  text; the SVG `drawMarkdown` writes, placed in a composition, keeps every
+  word as text. A text set along a path is said and skipped.
 
 ## [1.1.0] - 2026-10-19
 

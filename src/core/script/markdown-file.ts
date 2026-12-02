@@ -34,13 +34,15 @@
 
 import { strokeBounds } from '../bounds.js';
 import { isLengthUnit, toPx } from '../units.js';
+import { ACCENT_THEMES, type AccentRole } from '../type/accents.js';
+import { MARKDOWN_CONFIG_NAMES, MARKDOWN_THEME, withMarkdownLook, type MarkdownConfigKey } from '../type/markdown-flow.js';
 import { HEADLESS_MEASURE, type TypeMeasure } from '../type/measure.js';
-import { TYPE_LIMITS } from '../type/model.js';
+import { TYPE_LIMITS, type CharAttrs } from '../type/model.js';
 import { makeDiagnostic, suggest } from './diagnostics.js';
-import { drawSvg, type DrawSvgOptions, type DrawSvgResult } from './draw.js';
+import { drawSvgMeasured, type DrawSvgOptions, type DrawSvgResult } from './draw.js';
 import { evaluate } from './evaluate.js';
 import { formatScript } from './format.js';
-import { SCRIPT_VERSION, type Diagnostic, type DiagnosticCode, type Instruction } from './instructions.js';
+import { SCRIPT_VERSION, type Diagnostic, type DiagnosticCode, type Instruction, type TextConfigInstruction } from './instructions.js';
 import { createId, type Stroke } from '../types.js';
 import { isColor, readLengthLiteral } from './values.js';
 
@@ -52,6 +54,48 @@ export interface MarkdownFileOptions {
   margin?: number;
   /** What the fit measures with: the built-in face's, as the command line's, unless given. The app passes its own. */
   measure?: TypeMeasure;
+}
+
+/**
+ * The inks a Markdown file is drawn in, over Markdown Flow's own, so a
+ * caller's palette reaches every part of it. Each is a color as a script
+ * takes one, and each is optional: one not given keeps Markdown Flow's.
+ */
+export interface MarkdownInks {
+  /** The text: paragraphs, list items and their markers, tables. */
+  text?: string;
+  /** Every heading, levels 1 to 6. */
+  heading?: string;
+  /** The rule under headings 1 and 2, a quote's bar, and a horizontal rule. */
+  rule?: string;
+  /** Inline code's characters. */
+  code?: string;
+  /** Inline code's background. */
+  codeHighlight?: string;
+  /** A code block's characters, where its accent colors none. */
+  codeText?: string;
+  /** A code block's panel. */
+  panel?: string;
+  /** A code block's accent colors, by role. A role not given keeps the accent theme's: the one for `panel` when it is given. */
+  codeColors?: Partial<Record<AccentRole, string>>;
+  /** A quote's text. */
+  quote?: string;
+  /** A link's text. */
+  link?: string;
+}
+
+/** How {@link markdownScript} and {@link drawMarkdown} set a Markdown file: what the fit measures with, and its inks and code face. */
+export interface MarkdownScriptOptions extends MarkdownFileOptions {
+  /**
+   * The inks it is drawn in. `text`, `heading`, `code`, `codeHighlight`,
+   * `codeText`, `quote` and `link` are written into the script, as its own
+   * `color` and `textconfig` lines; `rule`, `panel` and `codeColors` have
+   * no word in the script, so `drawMarkdown` draws them and the script
+   * leaves them out.
+   */
+  inks?: MarkdownInks;
+  /** The family code is set in, inline and in blocks: Markdown Flow's monospace list unless given. Written into the script, and fitted with. */
+  codeFont?: string;
 }
 
 /** A Markdown file read: its body, and what its front matter gives, every length in pixels. */
@@ -216,13 +260,68 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** The script's instructions for a file: its page, its paper, its font and its one text, the text in area type `box` wide when given. */
-function instructions(file: MarkdownFile, page: { width: number; height: number }, margin: number, box: number | null): Instruction[] {
+/** The script's instructions for a file: its page, its paper, its font, its inks and its one text, the text in area type `box` wide when given. */
+function instructions(file: MarkdownFile, page: { width: number; height: number }, margin: number, box: number | null, set: SetIn = {}): Instruction[] {
   const script: Instruction[] = [{ verb: 'napkin', version: SCRIPT_VERSION }, { verb: 'page', width: page.width, height: page.height }];
   if (file.background !== null) script.push({ verb: 'background', color: file.background === 'none' ? null : file.background });
   if (file.font !== null) script.push({ verb: 'font', family: file.font });
+  script.push(...inkLines(set));
   script.push({ verb: 'text', text: file.body, x: margin, y: margin, size: file.size, ...(box !== null ? { box } : {}), markdown: true });
   return script;
+}
+
+/** What a file is set in beyond its front matter: the inks and the code face a caller gives. */
+type SetIn = Pick<MarkdownScriptOptions, 'inks' | 'codeFont'>;
+
+/** The inks a script carries; `rule`, `panel` and `codeColors` it leaves to the draw. */
+const SCRIPT_INKS = ['text', 'heading', 'code', 'codeHighlight', 'codeText', 'quote', 'link'] as const;
+
+/**
+ * Each ink and the code face as the script's own lines: `color` for the
+ * text, and a `textconfig` for each Markdown configuration they touch. A
+ * `textconfig` defines its configuration whole, so each carries what
+ * Markdown Flow first makes it with - a heading's bold, code's face and
+ * background - with the caller's over it. Nothing when nothing is given, so
+ * the script is what it was.
+ */
+function inkLines({ inks = {}, codeFont }: SetIn): Instruction[] {
+  const lines: Instruction[] = [];
+  if (inks.text !== undefined) lines.push({ verb: 'color', color: inks.text });
+  const config = (key: MarkdownConfigKey, over: Partial<CharAttrs>): void => {
+    const a: Partial<CharAttrs> = { ...MARKDOWN_THEME.configs[key], ...over };
+    const line: TextConfigInstruction = { verb: 'textconfig', name: MARKDOWN_CONFIG_NAMES[key] };
+    if (a.fontStyle !== undefined) line.face = a.fontStyle;
+    if (a.fontFamily !== undefined) line.family = a.fontFamily;
+    if (a.highlight !== undefined) line.highlight = a.highlight;
+    if (a.underline) line.underline = true;
+    if (a.color !== undefined) line.color = a.color;
+    lines.push(line);
+  };
+  const only = <T extends object>(fields: T): Partial<T> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Partial<T>;
+  if (inks.heading !== undefined) for (const level of [1, 2, 3, 4, 5, 6]) config(`heading${level}` as MarkdownConfigKey, { color: inks.heading });
+  const code = only({ color: inks.code, highlight: inks.codeHighlight, fontFamily: codeFont });
+  if (Object.keys(code).length > 0) config('code', code);
+  const block = only({ color: inks.codeText, fontFamily: codeFont });
+  if (Object.keys(block).length > 0) config('codeBlock', block);
+  if (inks.quote !== undefined) config('quote', { color: inks.quote });
+  if (inks.link !== undefined) config('link', { color: inks.link });
+  return lines;
+}
+
+/** The inks given, each checked: one that is not a color is a caller's mistake, and is thrown. */
+function checkInks(inks: MarkdownInks | undefined, codeFont: string | undefined, where: string): void {
+  if (codeFont !== undefined && codeFont.trim() === '') throw new TypeError(`${where}: codeFont names no family`);
+  if (!inks) return;
+  const each: Array<[string, string | undefined]> = [
+    ...[...SCRIPT_INKS, 'rule', 'panel'].map((key): [string, string | undefined] => [key, inks[key as keyof MarkdownInks] as string | undefined]),
+    ...Object.entries(inks.codeColors ?? {}).map(([role, color]): [string, string | undefined] => [`codeColors.${role}`, color]),
+  ];
+  for (const role of Object.keys(inks.codeColors ?? {})) {
+    if (!(role in ACCENT_THEMES.light.colors)) throw new TypeError(`${where}: inks.codeColors.${role} is not an accent role; the roles are ${Object.keys(ACCENT_THEMES.light.colors).join(', ')}`);
+  }
+  for (const [key, color] of each) {
+    if (color !== undefined && !isColor(color)) throw new TypeError(`${where}: inks.${key} is not a color: ${JSON.stringify(color)}`);
+  }
 }
 
 /** Where a script's text reaches, laid out with `measure`: its bounds' right and bottom, or its anchor when it draws nothing. */
@@ -240,6 +339,8 @@ interface LaidOut {
   margin: number;
   box: number | null;
   diagnostics: Diagnostic[];
+  /** The inks and code face it is set in. */
+  set: SetIn;
 }
 
 /**
@@ -249,11 +350,12 @@ interface LaidOut {
  * margin used, or none when that leaves none either. Text that runs past a
  * fixed page's bottom is said with `markdown-overflow`.
  */
-function layOut(source: string, options: MarkdownFileOptions): LaidOut {
+function layOut(source: string, options: MarkdownScriptOptions): LaidOut {
   const file = readMarkdownFile(source, options);
   const diagnostics = [...file.diagnostics];
   const measure = options.measure ?? HEADLESS_MEASURE;
   const pageLine = frontMatterLine(source, 'page');
+  const set: SetIn = { inks: options.inks, codeFont: options.codeFont };
   let margin = file.margin;
   let page: { width: number; height: number };
   let box: number | null = null;
@@ -267,10 +369,10 @@ function layOut(source: string, options: MarkdownFileOptions): LaidOut {
       margin = fallback;
     }
     box = Math.max(1, width - 2 * margin);
-    const height = file.page.height ?? Math.max(1, Math.ceil(reach(instructions(file, { width, height: 1 }, margin, box), measure, margin).bottom + margin));
+    const height = file.page.height ?? Math.max(1, Math.ceil(reach(instructions(file, { width, height: 1 }, margin, box, set), measure, margin).bottom + margin));
     page = { width, height };
     if (file.page.height !== null) {
-      const bottom = reach(instructions(file, page, margin, box), measure, margin).bottom;
+      const bottom = reach(instructions(file, page, margin, box, set), measure, margin).bottom;
       if (bottom > height + 0.5) {
         diagnostics.push(
           at(
@@ -283,19 +385,22 @@ function layOut(source: string, options: MarkdownFileOptions): LaidOut {
     }
   } else {
     // Point type: the page fits the text, its margin on every side.
-    const fit = reach(instructions(file, { width: 1, height: 1 }, margin, null), measure, margin);
+    const fit = reach(instructions(file, { width: 1, height: 1 }, margin, null, set), measure, margin);
     page = { width: Math.max(1, Math.ceil(fit.right + margin)), height: Math.max(1, Math.ceil(fit.bottom + margin)) };
   }
-  return { file, page, margin, box, diagnostics };
+  return { file, page, margin, box, diagnostics, set };
 }
 
 /**
  * A Markdown file as a napkin script: its page as {@link layOut} lays it
- * out, its paper, its font and its one Markdown Flow text, at the margin.
+ * out, its paper, its font, the inks and code face the options give, and
+ * its one Markdown Flow text, at the margin. Throws a TypeError for an ink
+ * that is not a color.
  */
-export function markdownScript(source: string, options: MarkdownFileOptions = {}): MarkdownScript {
-  const { file, page, margin, box, diagnostics } = layOut(source, options);
-  return { script: formatScript(instructions(file, page, margin, box)), diagnostics, page, bodyLine: file.bodyLine };
+export function markdownScript(source: string, options: MarkdownScriptOptions = {}): MarkdownScript {
+  checkInks(options.inks, options.codeFont, 'markdownScript');
+  const { file, page, margin, box, diagnostics, set } = layOut(source, options);
+  return { script: formatScript(instructions(file, page, margin, box, set)), diagnostics, page, bodyLine: file.bodyLine };
 }
 
 /** How a Markdown file comes into the app: following the file, or as a copy of its own. */
@@ -374,10 +479,17 @@ export function atMarkdownLines(diagnostics: readonly Diagnostic[], bodyLine: nu
  * Draws a Markdown file as SVG: {@link markdownScript}, then `drawSvg`. Its
  * diagnostics are the file's first, then what running the script reported,
  * each at a line of the file; its script is the one it drew.
+ *
+ * With `measure`, the text is laid out with it as well as fitted, so the
+ * page its fit measured is the page it draws, in the caller's face. With
+ * `inks`, the rules, the code panel and its accent colors are drawn in
+ * theirs too, which the script has no words for and leaves out.
  */
-export function drawMarkdown(source: string, options: MarkdownFileOptions & DrawSvgOptions = {}): DrawSvgResult & { script: string } {
-  const { size, margin, measure, ...draw } = options;
-  const made = markdownScript(source, { size, margin, measure });
-  const drawn = drawSvg(made.script, draw);
+export function drawMarkdown(source: string, options: MarkdownScriptOptions & DrawSvgOptions = {}): DrawSvgResult & { script: string } {
+  const { size, margin, measure, inks, codeFont, ...draw } = options;
+  checkInks(inks, codeFont, 'drawMarkdown');
+  const made = markdownScript(source, { size, margin, measure, inks, codeFont });
+  const look = inks ? { rule: inks.rule, panel: inks.panel, codeColors: inks.codeColors } : null;
+  const drawn = withMarkdownLook(look, () => drawSvgMeasured(made.script, draw, measure));
   return { ok: drawn.ok, svg: drawn.svg, diagnostics: [...made.diagnostics, ...atMarkdownLines(drawn.diagnostics, made.bodyLine)], script: made.script };
 }

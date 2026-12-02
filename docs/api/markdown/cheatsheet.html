@@ -61,7 +61,10 @@
 <tr><td><code>markdownScript(source, options?)</code></td><td><code>{ script, diagnostics, page, bodyLine }</code>: the napkin script it becomes</td></tr>
 <tr><td><code>readMarkdownFile(source, options?)</code></td><td><code>{ body, bodyLine, page, background, size, margin, font, given, diagnostics }</code></td></tr>
 <tr><td><code>options.size</code>, <code>options.margin</code></td><td>The defaults for what the front matter leaves out: 16 and 40</td></tr>
-<tr><td><code>options.measure</code></td><td>What the fit measures with: the built-in face's unless given</td></tr>
+<tr><td><code>options.measure</code></td><td>What the fit measures with, and <code>drawMarkdown</code> lays the text out with: the built-in face's unless given</td></tr>
+<tr><td><code>options.inks</code></td><td><code>text</code>, <code>heading</code>, <code>rule</code>, <code>code</code>, <code>codeHighlight</code>, <code>codeText</code>, <code>panel</code>, <code>codeColors</code>, <code>quote</code>, <code>link</code>: each optional, Markdown Flow's own unless given</td></tr>
+<tr><td><code>options.codeFont</code></td><td>The family inline code and code blocks are set in, and fitted in</td></tr>
+<tr><td>Placed with <code>placeBrand</code></td><td>Every run stays text, where it was set; place a page with no <code>markdown-overflow</code></td></tr>
 </tbody></table></div>
 <h2 id="front-matter">Front matter<a class="anchor" href="#front-matter" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>

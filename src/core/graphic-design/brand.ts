@@ -406,15 +406,19 @@ const SHAPE_TAGS = new Set(['rect', 'circle', 'ellipse', 'line', 'polygon', 'pol
  * inline `style`, or by a class declared in a `<style>` block - which is what a
  * design tool writes. Nested `<g>` transforms are composed and applied, and a
  * group's opacity is multiplied into every shape inside it. Dashes, line caps
- * and joins, stroke opacity and `text-anchor` carry over.
+ * and joins, stroke opacity and `text-anchor` carry over. A text's `<tspan>`
+ * runs, as a type engine writes a styled or wrapped text, are each a text
+ * element where the run was placed, in its own size, family, weight, slant,
+ * fill, spacing and decoration over the text's; the text stays text.
  *
  * What it approximates: a gradient fill or stroke is drawn as its first stop's
  * colour, since this API paints solids, and says so in `notes`. A path's
  * elliptical arcs are traced as cubics, since a composition's path data has
  * no `A`; the trace is within a hair of the true curve, so it is not noted.
  *
- * What it does not: patterns, filters, masks, clip paths and `<use>`
- * references, each of which lands in `notes` rather than being drawn wrong.
+ * What it does not: patterns, filters, masks, clip paths, `<use>`
+ * references and text set along a path, each of which lands in `notes`
+ * rather than being drawn wrong.
  * Returns `null` when the text is not an SVG at all.
  */
 export function inlineSvg(text: string): InlinedVector | null {
@@ -478,6 +482,73 @@ export function inlineSvg(text: string): InlinedVector | null {
     if (attrs.mask || style.mask) unapplied.add('A mask was not applied.');
     if (attrs['clip-path'] || style['clip-path']) unapplied.add('A clip path was not applied.');
     if (attrs.filter || style.filter) unapplied.add('A filter was not applied.');
+  };
+
+  /**
+   * A text's `<tspan>` runs as text elements, each where its run was placed,
+   * in its own style over the text's: its size, family, weight, slant, fill,
+   * spacing and decoration. A run with no `x` of its own continues the one
+   * before it, which this cannot measure, so it joins that run, in that run's
+   * style; the first takes the text's own place. Text between runs that is
+   * only white space is the markup's indent, and a run of spaces alone draws
+   * nothing, so both are passed over.
+   */
+  const textRuns = (
+    inner: string,
+    textAttrs: Record<string, string>,
+    textValue: (prop: string) => string | undefined,
+    shared: Record<string, unknown>,
+    align: 'center' | 'right' | undefined,
+  ): Element[] => {
+    const runs: Array<Record<string, unknown> & { text: string }> = [];
+    let lastY = num(textAttrs, 'y');
+    for (const part of inner.matchAll(/<tspan\b([^>]*?)(?:\/>|>([\s\S]*?)<\/tspan\s*>)|([^<]+)/gi)) {
+      const isRun = part[1] !== undefined;
+      const raw = isRun ? parseAttributes(part[1]) : {};
+      const markup = isRun ? part[2] ?? '' : part[3];
+      if (/<tspan/i.test(markup)) unapplied.add('Runs inside a run were read as that run.');
+      const content = unescapeXml(markup.replace(/<[^>]*>/g, ''));
+      const own: Style = {};
+      for (const cls of (raw.class ?? '').trim().split(/\s+/)) Object.assign(own, classStyles.get(cls) ?? {});
+      if (raw.style) Object.assign(own, parseStyle(raw.style));
+      const runValue = (prop: string): string | undefined => own[prop] ?? raw[prop] ?? textValue(prop);
+      const decoration = runValue('text-decoration') ?? '';
+      const decorate = /underline/.test(decoration) ? 'underline' : /line-through/.test(decoration) ? 'line-through' : undefined;
+      if (content.trim() === '' && (!isRun || !decorate)) continue;
+      const x = parseFloat(raw.x ?? '');
+      const previous = runs[runs.length - 1];
+      if (!Number.isFinite(x) && previous) {
+        previous.text += content;
+        unapplied.add("A `<tspan>` run with no x of its own was joined to the run before it, in that run's style.");
+        continue;
+      }
+      const y = Number.isFinite(parseFloat(raw.y ?? '')) ? parseFloat(raw.y) : lastY;
+      lastY = y;
+      if (raw.rotate) unapplied.add("A run's turned characters were drawn upright.");
+      if ((runValue('font-variant') ?? '').includes('small-caps')) unapplied.add('Small capitals were drawn as typed.');
+      const shift = parseFloat(runValue('baseline-shift') ?? '');
+      const weight = runValue('font-weight');
+      const letterSpacing = parseFloat(runValue('letter-spacing') ?? '');
+      const wordSpacing = parseFloat(runValue('word-spacing') ?? '');
+      const fill = own.fill !== undefined || raw.fill !== undefined ? resolvePaint(own.fill ?? raw.fill) : undefined;
+      runs.push({
+        type: 'text',
+        x: Number.isFinite(x) ? x : num(textAttrs, 'x'),
+        y: Number.isFinite(shift) ? y - shift : y,
+        text: content,
+        fontSize: parseFloat(runValue('font-size') ?? '') || DEFAULT_FONT_SIZE,
+        ...(runValue('font-family') ? { fontFamily: runValue('font-family') } : {}),
+        ...(weight === 'bold' || weight === 'normal' ? { fontWeight: weight } : Number.isFinite(parseFloat(weight ?? '')) ? { fontWeight: parseFloat(weight ?? '') } : {}),
+        ...(/italic|oblique/.test(runValue('font-style') ?? '') ? { fontStyle: 'italic' } : {}),
+        ...(Number.isFinite(letterSpacing) && letterSpacing !== 0 ? { letterSpacing } : {}),
+        ...(Number.isFinite(wordSpacing) && wordSpacing !== 0 ? { wordSpacing } : {}),
+        ...(decorate ? { decoration: decorate } : {}),
+        ...(align ? { align } : {}),
+        ...shared,
+        ...(fill !== undefined ? { fill } : {}),
+      });
+    }
+    return runs as unknown as Element[];
   };
 
   const root = /<svg\b([^>]*)>/i.exec(text);
@@ -656,19 +727,26 @@ export function inlineSvg(text: string): InlinedVector | null {
         break;
       }
       case 'text': {
-        // Only the simple case: one run, no `<tspan>`. Anything richer is a
-        // layout this module would have to guess at.
         const after = body.slice((match.index ?? 0) + match[0].length);
         const close = after.indexOf('</text>');
         const inner = close >= 0 ? after.slice(0, close) : '';
+        const anchor = value('text-anchor');
+        const align = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : undefined;
+        if (/<textPath/i.test(inner)) {
+          notes.push('A text set along a path was skipped: this API sets text on a straight baseline.');
+          break;
+        }
         if (/<tspan/i.test(inner)) {
-          notes.push('A text element used `<tspan>` runs and was skipped.');
+          // Runs, as a type engine writes a styled or wrapped text: each a text
+          // element where the run was placed, in its own style over the text's.
+          const { id, ...shared } = common;
+          const runs = textRuns(inner, attrs, value, shared, align);
+          if (runs.length === 0) break;
+          element = (runs.length === 1 ? { ...runs[0], ...(id ? { id } : {}) } : { type: 'group', children: runs, ...(id ? { id } : {}) }) as Element;
           break;
         }
         const content = unescapeXml(inner.replace(/<[^>]*>/g, '')).trim();
         if (!content) break;
-        const anchor = value('text-anchor');
-        const align = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : undefined;
         element = {
           type: 'text',
           x: num(attrs, 'x'),

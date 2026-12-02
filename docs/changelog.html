@@ -109,6 +109,15 @@ The script writer writes a linked text as its copy, its file in a
 <code># linked:</code> comment above it.</li>
 <li><strong>Three diagnostic codes</strong>, all warnings: <code>front-matter-key</code>,
 <code>front-matter-value</code> and <code>markdown-overflow</code>.</li>
+<li><strong>A Markdown file in a caller's face and inks.</strong> <code>drawMarkdown</code> lays its
+text out with the <code>measure</code> it fits with, so a page that fits in the
+caller's face is the page drawn. <code>inks</code> colors every part - the text, the
+headings, the rules, inline code and its background, a code block's text,
+panel and accent colors, quotes and links - each optional, and <code>codeFont</code>
+sets code in a family of the caller's, on <code>drawMarkdown</code> and
+<code>markdownScript</code>. The text's inks are written into the script as its own
+<code>color</code> and <code>textconfig</code> lines; the rules, the panel and the accents are
+drawn. An ink that is not a color is thrown.</li>
 </ul>
 <h3 id="changed">Changed<a class="anchor" href="#changed" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -124,8 +133,10 @@ heading or a code block sits a little lower. <code>MARKDOWN_THEME</code> gains
 them, and show as typed, muted, while the caret is in one.</li>
 <li><strong>The README</strong> opens with its documentation link and a Getting Started
 section, with the rest as it was.</li>
-<li><strong><code>@isocialpractice/napkin-sketch/markdown</code></strong> costs a page 331.6 KB gzipped, up from
+<li><strong><code>@isocialpractice/napkin-sketch/markdown</code></strong> costs a page 333.4 KB gzipped, up from
 328.0 KB.</li>
+<li><strong><code>@isocialpractice/napkin-sketch/graphic-design</code></strong> costs a page 50.5 KB gzipped, up
+from 49.8 KB, for the styled text a placed SVG keeps.</li>
 <li><strong>The language cheatsheet</strong> folds its one-row In code table into its
 Syntax table.</li>
 </ul>
@@ -134,6 +145,11 @@ Syntax table.</li>
 <li><strong>A PNG of a list draws its markers.</strong> The built-in face now draws the
 bullets, the dash and the tick the Type panel offers, and a task's open
 and ticked boxes, which a PNG set in it left out.</li>
+<li><strong>A placed SVG keeps its styled text.</strong> <code>placeBrand</code> and <code>inlineSvg</code> read a
+text's <code>&lt;tspan&gt;</code> runs, each a text element where the run was set, in its
+own size, face, ink, spacing and decoration, where they skipped the whole
+text; the SVG <code>drawMarkdown</code> writes, placed in a composition, keeps every
+word as text. A text set along a path is said and skipped.</li>
 </ul>
 <h2 id="110---2026-10-19">[1.1.0] - 2026-10-19<a class="anchor" href="#110---2026-10-19" aria-label="Link to this section">#</a></h2>
 <p>napkin-sketch can be taken a part at a time. The composition API,

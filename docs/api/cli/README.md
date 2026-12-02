@@ -26,6 +26,7 @@ them from other languages.
   - [Exit codes](#exit-codes)
   - [The JSON report](#the-json-report)
   - [Standard input and the object form](#standard-input-and-the-object-form)
+  - [A Markdown file](#a-markdown-file)
   - [Names, folders and links](#names-folders-and-links)
 - [Worked examples](#worked-examples)
 - [Limits](#limits)
@@ -65,7 +66,7 @@ napkin-sketch draw <script | -> [--to svg,png,pdf,skbk,jsx] [--out <dir>] [--nam
                    [--base <dir>] [--asset <name>=<file> ...] [--use <name>=<book.skbk> ...]
                    [--font <family>=<file> ...] [--composition-style <style.json>]
                    [--seed <n>] [--scale <n>] [--crop auto|none|<x,y,w,h>] [--limit <n>]
-                   [--json] [--strict] [--quiet]
+                   [--markdown] [--json] [--strict] [--quiet]
 napkin-sketch draw --prompt "<request>" [--helper <command>] [the options above]
 ```
 
@@ -83,6 +84,7 @@ napkin-sketch draw --prompt "<request>" [--helper <command>] [the options above]
 | `--scale` | `1` | PNG pixels a page pixel: `2` for a retina asset. |
 | `--crop` | the script's own `crop` | `auto` for the ink, `none` for the whole page, or a box `x,y,width,height`. |
 | `--limit` | 200,000 | The most instructions a run may execute; see [the budget](../language/README.md#the-budget). |
+| `--markdown` | off | Read the input as a Markdown file whatever its extension, standard input among them; see [A Markdown file](#a-markdown-file). A `.md` or `.markdown` file is read so without it. |
 | `--prompt` | none | A request an AI tool writes the script for, in place of a script; see [Drawing from a request](../ai/README.md#drawing-from-a-request). |
 | `--helper` | `$NAPKIN_SCRIPT_HELPER`, else Claude Code | The AI helper command `--prompt` runs, in the current folder. |
 | `--json` | off | Print one line of JSON on standard output and nothing else. |
@@ -105,14 +107,15 @@ folder, as for a script on standard input.
 
 ```text
 napkin-sketch check <script | -> [--base <dir>] [--asset <name>=<file> ...] [--use <name>=<book.skbk> ...]
-                    [--seed <n>] [--limit <n>] [--json] [--strict] [--quiet]
+                    [--seed <n>] [--limit <n>] [--markdown] [--json] [--strict] [--quiet]
 ```
 
 Reads and runs the script exactly as `draw` would, writes nothing, and
 prints what it found, ending with a line such as `card.napkin: 1 error, 0
 warnings` or `card.napkin: no problems`. A warning alone passes; `--strict`
 fails it. Give it the same `--asset` and `--use` the drawing will get, or a
-script that places an image reports `unknown-asset`.
+script that places an image reports `unknown-asset`. A Markdown file is
+checked as `draw` would draw it, each problem at a line of the file.
 
 ### render
 
@@ -296,7 +299,33 @@ over without a temporary file. Text starting with `[` is the
 [object form](../language/README.md#the-object-form), a script built as JSON;
 anything else is napkin script text. A file ending `.json` is the object form
 too. Text that is not JSON, or JSON that is not an array, is reported as an
-`unexpected-token` or `invalid-value` diagnostic, with exit code `2`.
+`unexpected-token` or `invalid-value` diagnostic, with exit code `2`. With
+`--markdown`, standard input is a Markdown file instead.
+
+### A Markdown file
+
+A `.md` or `.markdown` input, or any input with `--markdown`, is a Markdown
+file: its front matter gives the page and its body is drawn as one Markdown
+Flow text, as `markdownScript` in
+[`@isocialpractice/napkin-sketch/markdown`](../markdown/README.md#drawing-a-markdown-file-drawmarkdown-and-markdownscript)
+writes it.
+
+```text
+napkin-sketch draw notes.md --to svg,png      notes.svg, notes.png
+napkin-sketch check notes.md                  notes.md: no problems
+napkin-sketch draw - --markdown < notes.md    drawing.svg
+```
+
+- **The page** is the front matter's `page: 480 320`; a width alone fits the
+  height to the text; with no front matter the text is point type and the
+  page fits it.
+- **Every diagnostic is at a line of the file**: the front matter's at its
+  key, and what running the drawing reports at the body's first line. The
+  file's own three codes, `front-matter-key`, `front-matter-value` and
+  `markdown-overflow`, are warnings, so `check` passes them unless
+  `--strict`; `--json` carries them as any other.
+- **Every format draws**: `--to svg,png,pdf,skbk,jsx`, named after the file,
+  `notes` for `notes.md`.
 
 ### Names, folders and links
 
@@ -314,6 +343,10 @@ too. Text that is not JSON, or JSON that is not an array, is reported as an
   exits `3`, naming the link. A `.jsx` reads no link as it is written: it
   names each linked file by its path from `--out` through `--base`, and
   Illustrator places the file from there when the script runs.
+- **A text linked to a Markdown file**, as the app imports one as Linked, is
+  read again from its file inside `--base` when `render` draws the book. A
+  file that cannot be read draws the copy the book holds, said as a warning,
+  and the command still exits `0`.
 
 ## Worked examples
 

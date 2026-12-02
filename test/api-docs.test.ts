@@ -51,7 +51,8 @@ const PAGES: DocPage[] = PAGE_PATHS.map((path) => ({ path, text: read(path) }));
 
 /** A page's text with its fenced blocks taken out, so a `#` in a code sample is not a heading. */
 function prose(text: string): string {
-  return text.replace(/^```[^\n]*\n[\s\S]*?^```$/gm, '');
+  // A fence closes at a line of as many backticks as opened it, so a file shown with a fence inside it is one block.
+  return text.replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1$/gm, '');
 }
 
 /** The `## ` headings of a page, in order. */

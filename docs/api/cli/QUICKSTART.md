@@ -101,6 +101,8 @@ the test suite runs each one wherever its interpreter or compiler is installed.
   [the JSON report](README.md#the-json-report): what a caller branches on.
 - [Standard input and the object form](README.md#standard-input-and-the-object-form):
   a script built as JSON, handed over with `-`.
+- [A Markdown file](README.md#a-markdown-file): `napkin-sketch draw notes.md`,
+  its front matter the page.
 - [Names, folders and links](README.md#names-folders-and-links): where the
   files go, and what `--base` guards.
 - [The cheatsheet](CHEATSHEET.md): every flag on one line.

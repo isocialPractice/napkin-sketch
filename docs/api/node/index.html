@@ -103,7 +103,7 @@ the result it gives back is the object a command line prints.</p>
 <tbody>
 <tr><td><code>@isocialpractice/napkin-sketch</code></td><td>a browser, Node, any bundler</td><td>The editor, the data model, the sharpen engine, the composition API, and the language: reading, checking and writing scripts, <code>evaluate</code>, <code>drawSvg</code>, the render calls, and the verb and diagnostic tables.</td></tr>
 <tr><td><code>@isocialpractice/napkin-sketch/node</code></td><td>Node 22.12 and later</td><td>Files: <code>drawFile</code>, <code>drawToFiles</code>, <code>writeBook</code>, <code>readScript</code>, <code>loadAssets</code> and <code>loadDocuments</code>, and the composition API's file helpers, <code>imageDataUrl</code>, <code>writeComposition</code>, <code>resolveLinkFromDir</code> and <code>mediaTypeOf</code>. It reads Markdown Flow text with marked's lexer.</td></tr>
-<tr><td><code>@isocialpractice/napkin-sketch/markdown</code></td><td>a browser, Node, any bundler</td><td>Markdown Flow's and Clean Language Accents' readers: importing it gives <code>@isocialpractice/napkin-sketch</code> marked's lexer and highlight.js, so a Markdown Flow text draws as its Markdown renders and code is colored. Its <code>markdownToType</code> reads with the lexer, and <code>registerAccentLanguage</code> installs a language beyond the 36 common ones.</td></tr>
+<tr><td><code>@isocialpractice/napkin-sketch/markdown</code></td><td>a browser, Node, any bundler</td><td>Markdown Flow's and Clean Language Accents' readers: importing it gives <code>@isocialpractice/napkin-sketch</code> marked's lexer and highlight.js, so a Markdown Flow text draws as its Markdown renders and code is colored. Its <code>markdownToType</code> reads with the lexer, and <code>registerAccentLanguage</code> installs a language beyond the 36 common ones. <code>drawMarkdown</code>, <code>markdownScript</code> and <code>readMarkdownFile</code> draw a whole Markdown file: its front matter the page, its body one Markdown Flow text.</td></tr>
 <tr><td><code>@isocialpractice/napkin-sketch/graphic-design</code></td><td>a browser, Node, any bundler</td><td>The <a href="../compose/index.html">composition API</a> and nothing else: every composition call the main entry has, the same functions, and <code>parseColor</code>, <code>escapeXml</code> and <code>isPng</code> besides. A page loads about 49 KB gzipped for it, against about 270 KB for the main entry, which carries the editor, the document model and the code themes too.</td></tr>
 <tr><td><code>@isocialpractice/napkin-sketch/sharpen</code></td><td>a browser, Node, any bundler</td><td>The auto-sharpen engine alone: <code>sharpenStrokes</code>, <code>sharpenStroke</code>, <code>sharpenPoints</code>, <code>classify</code> and <code>DEFAULT_SHARPEN_OPTIONS</code>, the main entry's own functions. About 6 KB gzipped.</td></tr>
 <tr><td><code>@isocialpractice/napkin-sketch/engines</code></td><td>a browser, Node, any bundler</td><td>The <a href="../engines/index.html">engines the tools stand on</a> - regions combined and cut, the Eraser, the Wipe Stacks and the Shape Stacker, Split, clipping masks, the Pencil, the Smear and Liquify - with the page model they edit: <code>createSketch</code>, <code>createLayer</code>, <code>parseSketchBook</code>, <code>serializeSketchBook</code> and their kin. The blend modes, the effects, 3D and type stay on the main entry. About 123 KB gzipped: a mark's bounds need its text set and its effects applied, so the type engine comes too.</td></tr>
@@ -176,6 +176,11 @@ return a promise of <a href="#the-result">the result</a>.</p>
 <pre><code class="language-ts">import { drawFile } from '@isocialpractice/napkin-sketch/node';
 
 const { ok, files, diagnostics } = await drawFile('card.napkin', { out: 'out', formats: ['svg', 'png'] });</code></pre>
+<p>A Markdown file draws the same way: <code>drawFile('notes.md', { formats: ['svg',
+'png'] })</code> writes <code>notes.svg</code> and <code>notes.png</code>, the front matter giving the
+page and the body drawn as one Markdown Flow text, every diagnostic at a
+line of the file. <code>markdown: true</code> reads any path, or the text handed to
+<code>drawToFiles</code>, as a Markdown file; <code>markdown: false</code> reads a <code>.md</code> as a script.</p>
 <ul>
 <li><strong>One file a format.</strong> SVG and PNG are a file a page: <code>card.svg</code> for a book
 of one page, and <code>card-1.svg</code>, <code>card-2.svg</code> and on for several. PDF,
@@ -198,7 +203,10 @@ one.</li>
 <p><code>writeBook(book, options)</code> is the writing half alone, for a book already in
 hand - one <code>evaluate</code> made, or one read from a <code>.skbk</code> - and returns the
 <a href="#the-result">written files</a>. It takes <code>out</code>, <code>name</code>, <code>formats</code>, <code>base</code> and
-<code>strict</code> as below, and the render options.</p>
+<code>strict</code> as below, and the render options. A text the app linked to a
+Markdown file is read again from its file first, through <code>resolveLink</code>, else
+inside <code>base</code>; a file that cannot be read draws the copy the book holds, said
+through <code>onWarning</code>.</p>
 <h3 id="options">Options<a class="anchor" href="#options" aria-label="Link to this section">#</a></h3>
 <p><code>drawFile</code> and <code>drawToFiles</code> take everything <code>evaluate</code> does and everything
 <code>renderBook</code> does, and these:</p>
@@ -212,6 +220,7 @@ hand - one <code>evaluate</code> made, or one read from a <code>.skbk</code> - a
 <tr><td><code>documents</code></td><td>none</td><td>Pages or books the script copies in with <code>use</code>: objects, or <code>.skbk</code> paths read with <code>loadDocuments</code>.</td></tr>
 <tr><td><code>base</code></td><td>the working folder; the script's folder for <code>drawFile</code></td><td>The folder the script's links are read inside, for their size and for the PNG, and which a <code>.jsx</code> written to <code>out</code> places them from.</td></tr>
 <tr><td><code>strict</code></td><td><code>false</code></td><td>Write nothing unless nothing at all was reported, warnings included.</td></tr>
+<tr><td><code>markdown</code></td><td><code>true</code> for a <code>.md</code> or <code>.markdown</code> path with <code>drawFile</code></td><td>The source is a Markdown file's text, not a script.</td></tr>
 <tr><td><code>crop</code>, <code>registration</code></td><td>the script's own</td><td>The box every file is cut to.</td></tr>
 <tr><td><code>transparent</code>, <code>scale</code>, <code>decodeImage</code>, <code>onWarning</code></td><td></td><td>As <a href="../output/index.html#options"><code>renderBook</code></a> takes them.</td></tr>
 <tr><td><code>seed</code>, <code>timestamp</code>, <code>limits</code>, <code>resolveLink</code>, <code>fragment</code></td><td></td><td>As <a href="../drawing/index.html#running-a-script"><code>evaluate</code></a> takes them. <code>resolveLink</code> wins over <code>base</code>.</td></tr>
@@ -234,8 +243,9 @@ diagnostic the way editors and CI read one:
 <h3 id="what-a-script-names-scripts-assets-documents-links">What a script names: scripts, assets, documents, links<a class="anchor" href="#what-a-script-names-scripts-assets-documents-links" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong><code>readScript(path)</code></strong> reads a script file: a <code>.json</code> file is the object
-form and comes back as its JSON value, and anything else is napkin script
-text, with a byte-order mark left off.</li>
+form and comes back as its JSON value, a <code>.md</code> or <code>.markdown</code> file is the
+napkin script it becomes, and anything else is napkin script text, with a
+byte-order mark left off.</li>
 <li><strong><code>loadAssets(assets, from)</code></strong> turns <code>{ logo: 'art/logo.png' }</code> into
 <code>{ logo: 'data:image/png;base64,...' }</code>, reading each path relative to
 <code>from</code>, the working folder unless given. A value that is already a data URL

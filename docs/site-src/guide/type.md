@@ -371,10 +371,10 @@ starts that way. The row is checked while the text it acts on is one.
 
 | Markdown | Shows as |
 | --- | --- |
-| `#` to `######` headings | **Markdown Heading 1** to **6**: bold, at 2, 1.5, 1.25, 1.1, 1 and 0.9 times the text's size, with space before and after |
+| `#` to `######` headings | **Markdown Heading 1** to **6**: bold, at 2, 1.5, 1.25, 1.1, 1 and 0.9 times the text's size, with space before and after; headings 1 and 2 have a thin rule under them, across the box or as far as the widest line |
 | `**strong**`, `*em*`, `~~struck~~` | a bold face, an italic face, a line through |
 | `` `code` `` | **Markdown Code**: a monospaced face on a light highlight |
-| a fenced or an indented code block | **Markdown Code Block**: monospaced lines on a shade; a block that names its language is colored as the language reads it (see [Clean Language Accents](#clean-language-accents)) |
+| a fenced or an indented code block | **Markdown Code Block**: monospaced lines on one panel, padded round them and rounded at its corners; a block that names its language is colored as the language reads it (see [Clean Language Accents](#clean-language-accents)) |
 | `-`, `*`, `+` and `1.` lists, nested | bulleted and numbered lists, a level for each step in; `- [ ]` and `- [x]` show an open box and a ticked one |
 | `>` quotes | **Markdown Quote**: stood in, in the quote color, with a bar down the left for each quote it is in |
 | `---` | a rule across the line |
@@ -382,6 +382,7 @@ starts that way. The row is checked while the text it acts on is one.
 | `![words](picture.png)` | the words, in italics: pictures are not fetched |
 | tables | a line a row, the header's cells bold, each column starting where the widest cell before it ends |
 | raw HTML, such as `<b>` | its own characters, as typed: nothing is made of it |
+| an HTML comment, `<!-- notes -->` | nothing, as GitHub shows it; with the caret in it, its characters, muted |
 
 A single `Enter` is a line break, as typing expects, and a blank line starts a
 new paragraph, with a little space between.
@@ -405,6 +406,11 @@ data, to read back; the PDF and the PNG draw the rendered text; and the
 Illustrator script writes the rendered text and its styles, since Illustrator
 has no Markdown. A script makes one with `text "# Notes" at 40 60 markdown`
 (see [Automate](automate.md)).
+
+**A whole Markdown file** comes in with File > Import, Linked to the file or
+as a copy of its own (see [Import and export](import-export.md#markdown-files)).
+A linked text cannot be typed in: it is its file's, and follows the file as it
+is edited. **Type > Embed Markdown** makes it a Markdown Flow text of its own.
 
 ## Clean Language Accents
 
@@ -468,6 +474,7 @@ The Type menu sits between Effect and Sketch, as a vector editor's does.
 | **Type Orientation > Horizontal** and **Vertical** | set the selected text in lines or in columns, the one it has checked; text along a path has no vertical |
 | **Area Type Options...** | the options of the selected text in a shape |
 | **Markdown Flow** (`Ctrl+Alt+M`) | the selected text typed as Markdown and shown as it renders, checked when it is; off, it keeps what it shows (see [Markdown Flow](#markdown-flow)) |
+| **Embed Markdown** | the selected text linked to a Markdown file stops following it, and keeps the copy it has as a Markdown Flow text of its own; also in the canvas's right-click menu (see [Import and export](import-export.md#markdown-files)) |
 | **Clean Language Accents > Apply...** (`Ctrl+Alt+L`), **Remove Accents** and **Languages...** | color the code in the selected text's paragraphs, take the colors off, and install or take away languages (see [Clean Language Accents](#clean-language-accents)) |
 | **Expand Text to Shape** (`Ctrl+Shift+O`) | turns the selected text into its shapes; also in the Transform menu (see [Expand Text to Shape](#expand-text-to-shape)) |
 

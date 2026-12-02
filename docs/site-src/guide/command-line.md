@@ -14,7 +14,7 @@ napkin-sketch [option] [target]
 | `-n, --new`              | New sketch, using `unnamed` or the name passed as `[target]`.         |
 | `-f, --full-screen`      | Open the GUI window full screen; the default window is maximized.     |
 | `--no-sandbox`           | Launch Electron without Chromium's sandbox: for development on a Linux system that blocks it, never a release. |
-| `-i, --import`           | Import an SVG, PDF, PNG, JPEG, GIF or WebP into the opening sketch.    |
+| `-i, --import`           | Import an SVG, PDF, PNG, JPEG, GIF, WebP or Markdown file into the opening sketch; a Markdown file asks Linked or Raw Data, and lands on a new layer. |
 | `-m, --multiple-imports` | Import a comma-separated list of files, laid out in a grid.           |
 | `--sharpen`              | Auto-sharpen a saved sketch so it appears more hand-drawn, then open. |
 | `--install-gui`          | Install the desktop app and Electron, about 100 MB, at this version.  |
@@ -50,7 +50,7 @@ napkin-sketch <command> [arguments]
 
 | Command               | Description                                                                  |
 | :-------------------- | :--------------------------------------------------------------------------- |
-| `draw <script \| ->`  | Draw a napkin script to `svg`, `png`, `pdf`, `skbk` or `jsx` files (`--to`). |
+| `draw <script \| ->`  | Draw a napkin script, or a Markdown file (`.md`, `.markdown`, or any input with `--markdown`), to `svg`, `png`, `pdf`, `skbk` or `jsx` files (`--to`). |
 | `check <script \| ->` | Read and run a script and report what is wrong; write nothing.               |
 | `render <book.skbk>`  | Write a book as files (`--to`), or its figure as frames (`--animate`).       |
 | `verbs`               | List napkin script's verbs by category, and the shape library.               |
@@ -88,6 +88,12 @@ napkin-sketch --import logo.svg
 
 # Open a new sketch with three files laid out in a grid
 napkin-sketch -m logo.svg,"site map.svg",photo.png
+
+# Open a new sketch with notes.md imported, Linked or Raw Data, on a new layer
+napkin-sketch -i notes.md
+
+# Draw a Markdown file to SVG and PNG, its front matter the page
+napkin-sketch draw notes.md --to svg,png
 
 # Draw a napkin script to SVG and PNG, with no window
 napkin-sketch draw card.napkin --to svg,png --out out

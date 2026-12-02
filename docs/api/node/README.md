@@ -69,7 +69,7 @@ the result it gives back is the object a command line prints.
 | --- | --- | --- |
 | `@isocialpractice/napkin-sketch` | a browser, Node, any bundler | The editor, the data model, the sharpen engine, the composition API, and the language: reading, checking and writing scripts, `evaluate`, `drawSvg`, the render calls, and the verb and diagnostic tables. |
 | `@isocialpractice/napkin-sketch/node` | Node 22.12 and later | Files: `drawFile`, `drawToFiles`, `writeBook`, `readScript`, `loadAssets` and `loadDocuments`, and the composition API's file helpers, `imageDataUrl`, `writeComposition`, `resolveLinkFromDir` and `mediaTypeOf`. It reads Markdown Flow text with marked's lexer. |
-| `@isocialpractice/napkin-sketch/markdown` | a browser, Node, any bundler | Markdown Flow's and Clean Language Accents' readers: importing it gives `@isocialpractice/napkin-sketch` marked's lexer and highlight.js, so a Markdown Flow text draws as its Markdown renders and code is colored. Its `markdownToType` reads with the lexer, and `registerAccentLanguage` installs a language beyond the 36 common ones. |
+| `@isocialpractice/napkin-sketch/markdown` | a browser, Node, any bundler | Markdown Flow's and Clean Language Accents' readers: importing it gives `@isocialpractice/napkin-sketch` marked's lexer and highlight.js, so a Markdown Flow text draws as its Markdown renders and code is colored. Its `markdownToType` reads with the lexer, and `registerAccentLanguage` installs a language beyond the 36 common ones. `drawMarkdown`, `markdownScript` and `readMarkdownFile` draw a whole Markdown file: its front matter the page, its body one Markdown Flow text. |
 | `@isocialpractice/napkin-sketch/graphic-design` | a browser, Node, any bundler | The [composition API](../compose/README.md) and nothing else: every composition call the main entry has, the same functions, and `parseColor`, `escapeXml` and `isPng` besides. A page loads about 49 KB gzipped for it, against about 270 KB for the main entry, which carries the editor, the document model and the code themes too. |
 | `@isocialpractice/napkin-sketch/sharpen` | a browser, Node, any bundler | The auto-sharpen engine alone: `sharpenStrokes`, `sharpenStroke`, `sharpenPoints`, `classify` and `DEFAULT_SHARPEN_OPTIONS`, the main entry's own functions. About 6 KB gzipped. |
 | `@isocialpractice/napkin-sketch/engines` | a browser, Node, any bundler | The [engines the tools stand on](../engines/README.md) - regions combined and cut, the Eraser, the Wipe Stacks and the Shape Stacker, Split, clipping masks, the Pencil, the Smear and Liquify - with the page model they edit: `createSketch`, `createLayer`, `parseSketchBook`, `serializeSketchBook` and their kin. The blend modes, the effects, 3D and type stay on the main entry. About 123 KB gzipped: a mark's bounds need its text set and its effects applied, so the type engine comes too. |
@@ -176,6 +176,12 @@ import { drawFile } from '@isocialpractice/napkin-sketch/node';
 const { ok, files, diagnostics } = await drawFile('card.napkin', { out: 'out', formats: ['svg', 'png'] });
 ```
 
+A Markdown file draws the same way: `drawFile('notes.md', { formats: ['svg',
+'png'] })` writes `notes.svg` and `notes.png`, the front matter giving the
+page and the body drawn as one Markdown Flow text, every diagnostic at a
+line of the file. `markdown: true` reads any path, or the text handed to
+`drawToFiles`, as a Markdown file; `markdown: false` reads a `.md` as a script.
+
 - **One file a format.** SVG and PNG are a file a page: `card.svg` for a book
   of one page, and `card-1.svg`, `card-2.svg` and on for several. PDF,
   `.skbk` and `.jsx` are one file for the whole book: `card.pdf`,
@@ -197,7 +203,10 @@ const { ok, files, diagnostics } = await drawFile('card.napkin', { out: 'out', f
 `writeBook(book, options)` is the writing half alone, for a book already in
 hand - one `evaluate` made, or one read from a `.skbk` - and returns the
 [written files](#the-result). It takes `out`, `name`, `formats`, `base` and
-`strict` as below, and the render options.
+`strict` as below, and the render options. A text the app linked to a
+Markdown file is read again from its file first, through `resolveLink`, else
+inside `base`; a file that cannot be read draws the copy the book holds, said
+through `onWarning`.
 
 ### Options
 
@@ -213,6 +222,7 @@ hand - one `evaluate` made, or one read from a `.skbk` - and returns the
 | `documents` | none | Pages or books the script copies in with `use`: objects, or `.skbk` paths read with `loadDocuments`. |
 | `base` | the working folder; the script's folder for `drawFile` | The folder the script's links are read inside, for their size and for the PNG, and which a `.jsx` written to `out` places them from. |
 | `strict` | `false` | Write nothing unless nothing at all was reported, warnings included. |
+| `markdown` | `true` for a `.md` or `.markdown` path with `drawFile` | The source is a Markdown file's text, not a script. |
 | `crop`, `registration` | the script's own | The box every file is cut to. |
 | `transparent`, `scale`, `decodeImage`, `onWarning` | | As [`renderBook`](../output/README.md#options) takes them. |
 | `seed`, `timestamp`, `limits`, `resolveLink`, `fragment` | | As [`evaluate`](../drawing/README.md#running-a-script) takes them. `resolveLink` wins over `base`. |
@@ -238,8 +248,9 @@ diagnostic the way editors and CI read one:
 ### What a script names: scripts, assets, documents, links
 
 - **`readScript(path)`** reads a script file: a `.json` file is the object
-  form and comes back as its JSON value, and anything else is napkin script
-  text, with a byte-order mark left off.
+  form and comes back as its JSON value, a `.md` or `.markdown` file is the
+  napkin script it becomes, and anything else is napkin script text, with a
+  byte-order mark left off.
 - **`loadAssets(assets, from)`** turns `{ logo: 'art/logo.png' }` into
   `{ logo: 'data:image/png;base64,...' }`, reading each path relative to
   `from`, the working folder unless given. A value that is already a data URL

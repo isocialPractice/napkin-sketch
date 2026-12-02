@@ -4,6 +4,98 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-01
+
+A whole Markdown file draws. Its front matter - `page: 480 320`,
+`background: "#ffffff"`, the text's size, margin and font - gives the page,
+and its body is set on it as one Markdown Flow text: area type on a page of
+a fixed size or width, or point type, the page fitted to it, with none.
+`drawMarkdown` and `markdownScript` in `@isocialpractice/napkin-sketch/markdown` draw it
+as SVG or give the napkin script it becomes, `napkin-sketch draw` and `check`
+read a `.md` file, and `drawFile` does from Node. The app imports one,
+Linked or Raw Data, onto a new layer: a linked text follows its file, read
+again when the book opens and whenever the file changes. Markdown Flow looks
+more as GitHub shows Markdown, its first two levels of heading ruled and its
+code blocks on padded, rounded panels, and a PNG of a list now draws its
+bullets and task boxes.
+
+### Added
+
+- **`drawMarkdown`, `markdownScript` and `readMarkdownFile`** in
+  `@isocialpractice/napkin-sketch/markdown`. `drawMarkdown(source)` draws a Markdown file's
+  text as SVG, `{ ok, svg, diagnostics, script }`; `markdownScript(source)`
+  gives the napkin script it becomes, written through the object form and
+  the formatter, for `evaluate`, `renderBook` or a saved `.napkin`;
+  `readMarkdownFile(source)` gives the front matter read and the body.
+  Every diagnostic is at a line of the Markdown file. The main entry gains
+  none of them, since a file renders only with marked's lexer.
+- **Front matter.** `---` lines around `key: value` lines open a file:
+  `page` (a width and a height, or a width alone, in px, in, mm or pt),
+  `background` (a color, or `none`), `size`, `margin` and `font`. A value
+  may be quoted, and an unquoted `#ffffff` is the color. A file with none is
+  set as point type, only its own newlines breaking a line, and the page fits
+  it; a width alone fits the height. Lengths default to a size of 16 and a
+  margin of 40.
+- **`napkin-sketch draw` and `check` on a Markdown file.** A `.md` or
+  `.markdown` input, or any input with the new `--markdown`, standard input
+  among them, is drawn in every format, named after the file, with its
+  diagnostics at the file's lines in print and in `--json`. `--strict`
+  counts the front matter's warnings.
+- **`drawFile` on a Markdown file** in `@isocialpractice/napkin-sketch/node`, and a
+  `markdown` option on `drawFile` and `drawToFiles`; `readScript` gives the
+  script a Markdown file becomes.
+- **Importing a Markdown file in the app.** File > Import, `-i` and `-m` take
+  `.md` and `.markdown`, and ask Linked, which follows the file, or Raw Data,
+  a copy edited in the app; a launch import asks once. The file lands on a
+  new layer named after it, above the active one, the marks its page holds
+  where it holds them - its paper as a rectangle when the front matter gives
+  a background, and the text at the margin - selected, in one undo step.
+  Generate Script > From Media File writes a Markdown file as its script.
+- **Following a linked file.** A linked text is read again when its book
+  opens, with no undo step, and while it is open whenever the file changes,
+  one undo step, Update link: its words, its frame from the front matter's
+  page, and its paper's size and color, the paper coming and going with the
+  background. A file that cannot be read keeps the text's last copy, and its
+  layer's row says missing until it is back. The folder is watched rather
+  than the file, so an editor's save by rename is seen.
+- **Embed Markdown**, in the Type menu and the canvas's right-click menu,
+  makes a linked text a Markdown Flow text of its own, in one undo step. A
+  linked text refuses typing and says how to edit it. A layer holding a
+  linked text or a linked picture carries a link badge.
+- **The `markdown` link kind**, on a Markdown Flow text and its paper, kept
+  in a book: a path from the book's folder, or a full path for a file
+  outside it. `napkin-sketch render` and `writeBook` read it again as they
+  draw, a file that cannot be read drawing the last copy with a warning.
+  The script writer writes a linked text as its copy, its file in a
+  `# linked:` comment above it.
+- **Three diagnostic codes**, all warnings: `front-matter-key`,
+  `front-matter-value` and `markdown-overflow`.
+
+### Changed
+
+- **Markdown Flow's look.** Headings 1 and 2 have a rule under them, across
+  the box or as far as the widest line, and code blocks sit on one panel,
+  padded round their lines and rounded at the corners, in every Markdown Flow
+  text - typed in the app, written in a script, or read from a file - and in
+  every output. Existing Markdown texts move slightly: what follows a ruled
+  heading or a code block sits a little lower. `MARKDOWN_THEME` gains
+  `headingRule` and `codePanel`, the layout two paragraph attributes,
+  `ruleBelow` and `panel`, and a highlight an optional corner `radius`.
+- **HTML comments** show nothing in a Markdown Flow text, as GitHub shows
+  them, and show as typed, muted, while the caret is in one.
+- **The README** opens with its documentation link and a Getting Started
+  section, with the rest as it was.
+- **`@isocialpractice/napkin-sketch/markdown`** costs a page 331.6 KB gzipped, up from
+  328.0 KB.
+- **The language cheatsheet** folds its one-row In code table into its
+  Syntax table.
+
+### Fixed
+
+- **A PNG of a list draws its markers.** The built-in face now draws the
+  bullets, the dash and the tick the Type panel offers, and a task's open
+  and ticked boxes, which a PNG set in it left out.
+
 ## [1.1.0] - 2026-10-19
 
 napkin-sketch can be taken a part at a time. The composition API,

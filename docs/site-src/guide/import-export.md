@@ -7,8 +7,10 @@
   becomes its own layer**, so an Illustrator or Inkscape file lands with the
   same layer tree it left with — napkin-sketch's own exports round-trip
   losslessly), **PDF** (each page's vector content becomes a new sketch page,
-  best effort), and **PNG / JPEG / GIF / WebP** (placed as a movable image
-  on the active layer). **What arrives lands folded**: an illustrated figure is a group of
+  best effort), **PNG / JPEG / GIF / WebP** (placed as a movable image
+  on the active layer), and **Markdown** (`.md`, `.markdown`: a text on a new
+  layer, Linked to the file or a copy of its own; see
+  [Markdown files](#markdown-files)). **What arrives lands folded**: an illustrated figure is a group of
   assemblies, each a group of parts, each a group of outlines, and expanded
   that is sixty-odd rows for one drawing. Whatever was imported is one thing,
   so the panel gains one row for it and the caret opens it; the groups inside
@@ -16,6 +18,65 @@
   tree. The same goes for an SVG pasted from another editor, a sheet of
   graphics placed together, and a frame drawn by Animation Mode. A flat import
   with no groups in it has nothing to fold and still fills the panel.
+
+## Markdown files
+
+File > Import of a `.md` or `.markdown` file asks how it comes in:
+
+- **Linked** (the default, and what `Enter` picks): the text follows the file.
+  Edit the file in any editor and save it, and the drawing changes with it.
+- **Raw Data**: a copy you edit here as a Markdown Flow text.
+- **Cancel** (or `Escape`): nothing is imported.
+
+Either way the file lands on **a new layer named after it**, `notes.md`, just
+above the active layer, which it becomes. On it are the marks the file's page
+holds, where that page holds them: when the file's front matter gives a
+background, a rectangle the page's size at the page's top-left in that color,
+and the text at the margin. The page you import into keeps its own size. The
+marks arrive selected, and the whole import is one undo.
+
+**Front matter** is a few `key: value` lines between two `---` lines at the
+top of the file:
+
+```text
+---
+page: 480 320
+background: "#ffffff"
+size: 16
+margin: 40
+---
+```
+
+`page` with a width sets the text in a box that wide less the margins, and a
+height fixes the page; with no `page` the text is point type, each line of
+the file a line. `size` and `font` set the text's own. A line it cannot use
+is passed over, and the import says so.
+
+**Following the file.** A linked text is read again each time its book
+opens, and whenever the file changes while the book is open: its words, its
+box from the front matter's page, and its rectangle's size and color, the
+rectangle coming and going with the background. Where you moved it, its
+layer and its style stay. A change while the book is open is one undo,
+**Update link**. A linked text cannot be typed in; select it and choose
+**Type > Embed Markdown**, also in the canvas's right-click menu, to make it
+a copy of its own.
+
+**A file that cannot be read** - moved, renamed or deleted - leaves the text
+as it last was. Its layer's row says **missing**, a notice says so once, and
+the text follows the file again as soon as it is back. A linked layer's row
+otherwise says **link**.
+
+**Where a link points.** A book that is saved keeps a file beside it, or in a
+folder under it, by its path from the book's folder, so the two can move
+together. A file linked before the book is saved, or kept outside the book's
+folder, is kept by its full path, which the session that picked it follows;
+the first save beside the file changes it to the path from the book's
+folder. `napkin-sketch render` reads a book's linked files again as it draws
+(see [Command line](command-line.md)).
+
+A launch import - `-i` or `-m` - asks once for every Markdown file in it.
+Generate Script > From Media File writes a Markdown file as the script it
+becomes.
 
 ## Imported SVGs keep their layer tree
 

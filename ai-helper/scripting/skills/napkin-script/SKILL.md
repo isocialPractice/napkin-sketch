@@ -82,7 +82,10 @@ The parser holds every script to these, and most first-try errors break one.
   `inside "<path data>"` sets it in a shape, `along "<path data>"` on a path
   (`start`, `flip` and `effect skew` move and turn it there), and
   `vertical` in columns. `markdown` reads the text as Markdown - `**bold**`,
-  `# Title`, `- item` - and shows it as it renders.
+  `# Title`, `- item` - and shows it as it renders, headings 1 and 2 with a
+  rule under them and code blocks on rounded panels. A whole Markdown file
+  needs no script: `napkin-sketch draw notes.md` draws it, its front matter
+  (`page: 480 320`, `background: "#ffffff"`) the page.
   `runs (0 4 face "Bold", 5 9 color #c0392b)` styles stretches of it by
   character, and `as marks` draws the letters as brush strokes.
 - **Type**: `character face "Bold" tracking 50 underline` sets the character

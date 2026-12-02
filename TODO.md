@@ -1771,7 +1771,7 @@ press a letter, type a value within the quick-feature timer, and it applies.
 
 ## Minor (backward-compatible features → next `x.++.z`)
 
-Backward-compatible features: fifteen entries, of which the five largest - the
+Backward-compatible features: seventeen entries, of which the five largest - the
 three features 1.0.0-alpha.4.3.0 shipped, the animation preset cycles, the
 `vector-graphics` skill follow-ons, the napkin script follow-ons and the
 1.0.0-alpha.5.0.0 follow-ons - carry thirty-seven sub-items between them.
@@ -1959,6 +1959,19 @@ come apart are drawn in `object-animations.svg` instead.
     own bullet or numbering, Isolate Blending, and a Text Configuration's
     auto leading, normal position, or a line it turns off. Each is written as
     near as the language goes, and said.
+
+- [ ] **A script form for a linked Markdown text**: a script has no way to say
+  a text follows a Markdown file, so the writer writes a linked text as the
+  copy it holds, with its file in a `# linked: notes.md` comment above it, and
+  the script draws it as a copy of its own. A clause on `text` that names the
+  file would keep the link through a written script and back.
+  - From: 1.2.0 plan
+- [ ] **The Markdown fit measured with the fonts given**: `napkin-sketch draw
+  notes.md --font <family>=<file>` lays the page out with the built-in face's
+  widths, while the PNG and the PDF set the text in the font given. The margin
+  takes up the difference, but a long line can run nearer the page's edge
+  than the margin. Measure the fit with the fonts' own advances.
+  - From: 1.2.0 plan
 
 ## Animation Mode (new features → next `x.++.z`)
 

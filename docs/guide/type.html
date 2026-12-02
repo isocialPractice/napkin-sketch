@@ -380,10 +380,10 @@ any text.</li>
 <div class="table-wrap"><table>
 <thead><tr><th>Markdown</th><th>Shows as</th></tr></thead>
 <tbody>
-<tr><td><code>#</code> to <code>######</code> headings</td><td><strong>Markdown Heading 1</strong> to <strong>6</strong>: bold, at 2, 1.5, 1.25, 1.1, 1 and 0.9 times the text's size, with space before and after</td></tr>
+<tr><td><code>#</code> to <code>######</code> headings</td><td><strong>Markdown Heading 1</strong> to <strong>6</strong>: bold, at 2, 1.5, 1.25, 1.1, 1 and 0.9 times the text's size, with space before and after; headings 1 and 2 have a thin rule under them, across the box or as far as the widest line</td></tr>
 <tr><td><code>**strong**</code>, <code>*em*</code>, <code>~~struck~~</code></td><td>a bold face, an italic face, a line through</td></tr>
 <tr><td><code>`code`</code></td><td><strong>Markdown Code</strong>: a monospaced face on a light highlight</td></tr>
-<tr><td>a fenced or an indented code block</td><td><strong>Markdown Code Block</strong>: monospaced lines on a shade; a block that names its language is colored as the language reads it (see <a href="#clean-language-accents">Clean Language Accents</a>)</td></tr>
+<tr><td>a fenced or an indented code block</td><td><strong>Markdown Code Block</strong>: monospaced lines on one panel, padded round them and rounded at its corners; a block that names its language is colored as the language reads it (see <a href="#clean-language-accents">Clean Language Accents</a>)</td></tr>
 <tr><td><code>-</code>, <code>*</code>, <code>+</code> and <code>1.</code> lists, nested</td><td>bulleted and numbered lists, a level for each step in; <code>- [ ]</code> and <code>- [x]</code> show an open box and a ticked one</td></tr>
 <tr><td><code>&gt;</code> quotes</td><td><strong>Markdown Quote</strong>: stood in, in the quote color, with a bar down the left for each quote it is in</td></tr>
 <tr><td><code>---</code></td><td>a rule across the line</td></tr>
@@ -391,6 +391,7 @@ any text.</li>
 <tr><td><code>![words](picture.png)</code></td><td>the words, in italics: pictures are not fetched</td></tr>
 <tr><td>tables</td><td>a line a row, the header's cells bold, each column starting where the widest cell before it ends</td></tr>
 <tr><td>raw HTML, such as <code>&lt;b&gt;</code></td><td>its own characters, as typed: nothing is made of it</td></tr>
+<tr><td>an HTML comment, ``</td><td>nothing, as GitHub shows it; with the caret in it, its characters, muted</td></tr>
 </tbody></table></div>
 <p>A single <code>Enter</code> is a line break, as typing expects, and a blank line starts a
 new paragraph, with a little space between.</p>
@@ -411,6 +412,10 @@ data, to read back; the PDF and the PNG draw the rendered text; and the
 Illustrator script writes the rendered text and its styles, since Illustrator
 has no Markdown. A script makes one with <code>text &quot;# Notes&quot; at 40 60 markdown</code>
 (see <a href="automate.html">Automate</a>).</p>
+<p><strong>A whole Markdown file</strong> comes in with File &gt; Import, Linked to the file or
+as a copy of its own (see <a href="import-export.html#markdown-files">Import and export</a>).
+A linked text cannot be typed in: it is its file's, and follows the file as it
+is edited. <strong>Type &gt; Embed Markdown</strong> makes it a Markdown Flow text of its own.</p>
 <h2 id="clean-language-accents">Clean Language Accents<a class="anchor" href="#clean-language-accents" aria-label="Link to this section">#</a></h2>
 <p>Clean Language Accents color code as its language reads it: keywords,
 strings, numbers, comments, names and types, each a color. highlight.js reads
@@ -468,6 +473,7 @@ with <code>accent python</code>, <code>accent auto</code> or a name in quotes, <
 <tr><td><strong>Type Orientation &gt; Horizontal</strong> and <strong>Vertical</strong></td><td>set the selected text in lines or in columns, the one it has checked; text along a path has no vertical</td></tr>
 <tr><td><strong>Area Type Options...</strong></td><td>the options of the selected text in a shape</td></tr>
 <tr><td><strong>Markdown Flow</strong> (<code>Ctrl+Alt+M</code>)</td><td>the selected text typed as Markdown and shown as it renders, checked when it is; off, it keeps what it shows (see <a href="#markdown-flow">Markdown Flow</a>)</td></tr>
+<tr><td><strong>Embed Markdown</strong></td><td>the selected text linked to a Markdown file stops following it, and keeps the copy it has as a Markdown Flow text of its own; also in the canvas's right-click menu (see <a href="import-export.html#markdown-files">Import and export</a>)</td></tr>
 <tr><td><strong>Clean Language Accents &gt; Apply...</strong> (<code>Ctrl+Alt+L</code>), <strong>Remove Accents</strong> and <strong>Languages...</strong></td><td>color the code in the selected text's paragraphs, take the colors off, and install or take away languages (see <a href="#clean-language-accents">Clean Language Accents</a>)</td></tr>
 <tr><td><strong>Expand Text to Shape</strong> (<code>Ctrl+Shift+O</code>)</td><td>turns the selected text into its shapes; also in the Transform menu (see <a href="#expand-text-to-shape">Expand Text to Shape</a>)</td></tr>
 </tbody></table></div>

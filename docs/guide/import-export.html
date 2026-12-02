@@ -41,7 +41,7 @@
 <article class="content">
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep">/</span> <a href="index.html">Using the app</a> <span class="sep">/</span> <span aria-current="page">Import and export</span></nav>
 <h1 id="import-and-export">Import and export<a class="anchor" href="#import-and-export" aria-label="Link to this section">#</a></h1>
-<details class="toc" open><summary>On this page</summary><ul><li><a href="#import">Import</a></li><li><a href="#imported-svgs-keep-their-layer-tree">Imported SVGs keep their layer tree</a></li><li><a href="#imported-svgs-keep-their-curves">Imported SVGs keep their curves</a></li><li><a href="#imported-svgs-keep-their-gradients">Imported SVGs keep their gradients</a></li><li><a href="#export">Export</a></li><li><a href="#exported-svgs-are-written-small">Exported SVGs are written small</a></li><li><a href="#exported-svgs-keep-their-layer-names">Exported SVGs keep their layer names</a></li><li><a href="#pencil-marks-keep-their-grain">Pencil marks keep their grain</a></li><li><a href="#clipping-masks-travel-with-the-file">Clipping masks travel with the file</a></li></ul></details>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#import">Import</a></li><li><a href="#markdown-files">Markdown files</a></li><li><a href="#imported-svgs-keep-their-layer-tree">Imported SVGs keep their layer tree</a></li><li><a href="#imported-svgs-keep-their-curves">Imported SVGs keep their curves</a></li><li><a href="#imported-svgs-keep-their-gradients">Imported SVGs keep their gradients</a></li><li><a href="#export">Export</a></li><li><a href="#exported-svgs-are-written-small">Exported SVGs are written small</a></li><li><a href="#exported-svgs-keep-their-layer-names">Exported SVGs keep their layer names</a></li><li><a href="#pencil-marks-keep-their-grain">Pencil marks keep their grain</a></li><li><a href="#clipping-masks-travel-with-the-file">Clipping masks travel with the file</a></li></ul></details>
 <h2 id="import">Import<a class="anchor" href="#import" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>Import</strong> (<code>Ctrl + I</code>) of <strong>SVG</strong> (vector shapes become editable strokes,
@@ -49,8 +49,10 @@
 becomes its own layer</strong>, so an Illustrator or Inkscape file lands with the
 same layer tree it left with — napkin-sketch's own exports round-trip
 losslessly), <strong>PDF</strong> (each page's vector content becomes a new sketch page,
-best effort), and <strong>PNG / JPEG / GIF / WebP</strong> (placed as a movable image
-on the active layer). <strong>What arrives lands folded</strong>: an illustrated figure is a group of
+best effort), <strong>PNG / JPEG / GIF / WebP</strong> (placed as a movable image
+on the active layer), and <strong>Markdown</strong> (<code>.md</code>, <code>.markdown</code>: a text on a new
+layer, Linked to the file or a copy of its own; see
+<a href="#markdown-files">Markdown files</a>). <strong>What arrives lands folded</strong>: an illustrated figure is a group of
 assemblies, each a group of parts, each a group of outlines, and expanded
 that is sixty-odd rows for one drawing. Whatever was imported is one thing,
 so the panel gains one row for it and the caret opens it; the groups inside
@@ -59,6 +61,54 @@ tree. The same goes for an SVG pasted from another editor, a sheet of
 graphics placed together, and a frame drawn by Animation Mode. A flat import
 with no groups in it has nothing to fold and still fills the panel.</li>
 </ul>
+<h2 id="markdown-files">Markdown files<a class="anchor" href="#markdown-files" aria-label="Link to this section">#</a></h2>
+<p>File &gt; Import of a <code>.md</code> or <code>.markdown</code> file asks how it comes in:</p>
+<ul>
+<li><strong>Linked</strong> (the default, and what <code>Enter</code> picks): the text follows the file.
+Edit the file in any editor and save it, and the drawing changes with it.</li>
+<li><strong>Raw Data</strong>: a copy you edit here as a Markdown Flow text.</li>
+<li><strong>Cancel</strong> (or <code>Escape</code>): nothing is imported.</li>
+</ul>
+<p>Either way the file lands on <strong>a new layer named after it</strong>, <code>notes.md</code>, just
+above the active layer, which it becomes. On it are the marks the file's page
+holds, where that page holds them: when the file's front matter gives a
+background, a rectangle the page's size at the page's top-left in that color,
+and the text at the margin. The page you import into keeps its own size. The
+marks arrive selected, and the whole import is one undo.</p>
+<p><strong>Front matter</strong> is a few <code>key: value</code> lines between two <code>---</code> lines at the
+top of the file:</p>
+<pre><code class="language-text">---
+page: 480 320
+background: &quot;#ffffff&quot;
+size: 16
+margin: 40
+---</code></pre>
+<p><code>page</code> with a width sets the text in a box that wide less the margins, and a
+height fixes the page; with no <code>page</code> the text is point type, each line of
+the file a line. <code>size</code> and <code>font</code> set the text's own. A line it cannot use
+is passed over, and the import says so.</p>
+<p><strong>Following the file.</strong> A linked text is read again each time its book
+opens, and whenever the file changes while the book is open: its words, its
+box from the front matter's page, and its rectangle's size and color, the
+rectangle coming and going with the background. Where you moved it, its
+layer and its style stay. A change while the book is open is one undo,
+<strong>Update link</strong>. A linked text cannot be typed in; select it and choose
+<strong>Type &gt; Embed Markdown</strong>, also in the canvas's right-click menu, to make it
+a copy of its own.</p>
+<p><strong>A file that cannot be read</strong> - moved, renamed or deleted - leaves the text
+as it last was. Its layer's row says <strong>missing</strong>, a notice says so once, and
+the text follows the file again as soon as it is back. A linked layer's row
+otherwise says <strong>link</strong>.</p>
+<p><strong>Where a link points.</strong> A book that is saved keeps a file beside it, or in a
+folder under it, by its path from the book's folder, so the two can move
+together. A file linked before the book is saved, or kept outside the book's
+folder, is kept by its full path, which the session that picked it follows;
+the first save beside the file changes it to the path from the book's
+folder. <code>napkin-sketch render</code> reads a book's linked files again as it draws
+(see <a href="command-line.html">Command line</a>).</p>
+<p>A launch import - <code>-i</code> or <code>-m</code> - asks once for every Markdown file in it.
+Generate Script &gt; From Media File writes a Markdown file as the script it
+becomes.</p>
 <h2 id="imported-svgs-keep-their-layer-tree">Imported SVGs keep their layer tree<a class="anchor" href="#imported-svgs-keep-their-layer-tree" aria-label="Link to this section">#</a></h2>
 <p><strong>Imported SVGs keep their layer tree.</strong> Nested <code>&lt;g&gt;</code> elements become nested
 layer groups, and every <em>named</em> object becomes its own layer in its original

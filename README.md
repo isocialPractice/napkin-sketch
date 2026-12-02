@@ -1,6 +1,8 @@
 # napkin-sketch
 
-`Ctrl + click` to view [napkin-sketch documentation](https://isocialpractice.github.io/napkin-sketch/index.html)
+`Ctrl + click` to [read the docs](https://isocialpractice.github.io/napkin-sketch/).
+
+![napkin-sketch: its logo beside the app, a sketch on the canvas with the Layers and Properties panels open](https://raw.githubusercontent.com/isocialPractice/napkin-sketch/main/assets/bannerImage.png)
 
 Quick and easy computer sketching with a drawing GUI that simulates pen and
 paper/napkin sketching — featuring an **auto-sharpen** algorithm that turns
@@ -11,7 +13,41 @@ napkin-sketch straighten your lines, round out your circles, square up your
 boxes, and re-introduce a subtle organic wobble so the result still reads as
 hand-drawn rather than vector-perfect.
 
-![napkin-sketch: its logo beside the app, a sketch on the canvas with the Layers and Properties panels open](https://raw.githubusercontent.com/isocialPractice/napkin-sketch/main/assets/bannerImage.png)
+## Getting Started
+
+1. **Download.** From npm, for the command line and the API:
+
+   ```bash
+   npm install -g @isocialpractice/napkin-sketch
+   ```
+
+   or clone the repository:
+
+   ```bash
+   git clone https://github.com/isocialPractice/napkin-sketch.git
+   cd napkin-sketch
+   ```
+
+2. **Install.** Nothing more from npm. In a clone:
+
+   ```bash
+   npm install
+   npm run build
+   ```
+
+3. **Run.** `napkin-sketch` opens the app, once `napkin-sketch --install-gui`
+   has added it; in a clone, `npm start` builds, then opens a new blank sketch.
+4. **Check it works.** Save the card script under
+   [Drawing from a script](#drawing-from-a-script) as `card.napkin`, then draw
+   it with no window (in a clone, after `npm link`):
+
+   ```bash
+   napkin-sketch draw card.napkin --to svg
+   ```
+
+   It prints `card.svg`, and writes the card beside the script.
+
+## Documentation
 
 **New here?** [The Quickstart](https://isocialpractice.github.io/napkin-sketch/quickstart.html) gets you
 from a fresh clone to a sharpened sketch in five minutes, and
@@ -86,11 +122,11 @@ written from the Markdown in [`docs/site-src/`](https://github.com/isocialPracti
 
 ## [Installation](https://isocialpractice.github.io/napkin-sketch/install.html)
 
-Requires **Node.js 22.12 or newer**. From npm, for the command line and the
-API, and the desktop app when you want it:
+Requires **Node.js 22.12 or newer**. Beside the command
+[Getting Started](#getting-started) installs, the desktop app when you want
+it, and the API in a project of your own:
 
 ```bash
-npm install -g @isocialpractice/napkin-sketch   # the napkin-sketch command: draw, check, render, verbs
 napkin-sketch --install-gui                      # the desktop app and Electron, about 100 MB
 npm install @isocialpractice/napkin-sketch      # the API, in a project of your own
 ```
@@ -99,13 +135,7 @@ The package carries no Electron, so the drawing commands and the API run
 wherever Node does. `napkin-sketch --install-gui` adds the desktop app as a
 second package, `@isocialpractice/napkin-sketch-gui`, at the command's own
 version; `napkin-sketch` then opens it, and `--uninstall-gui` removes it.
-From a clone, the app builds and runs in place:
-
-```bash
-npm install
-npm run build
-npm start          # builds, then opens a new blank sketch
-```
+From a clone, the app builds and runs in place, as Getting Started runs it.
 
 `npm link` puts the `napkin-sketch` command on your path, and
 `npm run dist:win` (or `dist:mac`, `dist:linux`) builds a native installer into
@@ -265,3 +295,4 @@ npm run site         # Rewrite the documentation site from docs/site-src/ and do
 MIT. The code and data napkin-sketch bundles from others - `marked`,
 `marked-highlight`, highlight.js and the en-US hyphenation patterns - keep
 their own licenses, in [the third-party notices](https://isocialpractice.github.io/napkin-sketch/third-party-notices.html).
+See [LICENSE](LICENSE).

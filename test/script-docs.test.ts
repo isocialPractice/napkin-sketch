@@ -58,12 +58,13 @@ function blocks(text: string): Block[] {
   const out: Block[] = [];
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   for (let i = 0; i < lines.length; i++) {
-    const open = /^```(\S*)\s*$/.exec(lines[i]);
+    // A fence closes at a line of as many backticks as opened it: a file shown with a fence inside it is one block.
+    const open = /^(`{3,})([^`\s]*)\s*$/.exec(lines[i]);
     if (!open) continue;
     const start = i;
     const body: string[] = [];
-    for (i++; i < lines.length && lines[i] !== '```'; i++) body.push(lines[i]);
-    out.push({ lang: open[1], body: body.join('\n'), line: start + 1 });
+    for (i++; i < lines.length && lines[i] !== open[1]; i++) body.push(lines[i]);
+    out.push({ lang: open[2], body: body.join('\n'), line: start + 1 });
   }
   return out;
 }

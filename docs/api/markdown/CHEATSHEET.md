@@ -2,7 +2,7 @@
 
 [API hub](../../../API.md) · [Reference](README.md) · [Quickstart](QUICKSTART.md) · **Cheatsheet**
 
-Reminders for the Markdown and code readers: the entry, the calls that read with it, languages and themes.
+Reminders for the Markdown and code readers: the entry, the calls that read with it, whole Markdown files, languages and themes.
 
 ## The entry
 
@@ -11,6 +11,40 @@ Reminders for the Markdown and code readers: the entry, the calls that read with
 | `import '@isocialpractice/napkin-sketch/markdown'` | Gives `@isocialpractice/napkin-sketch` marked's lexer and highlight.js with 36 languages |
 | `import { markdownToType } from '@isocialpractice/napkin-sketch/markdown'` | Markdown read with marked's lexer |
 | `import { registerAccentLanguage } from '@isocialpractice/napkin-sketch/markdown'` | One more of highlight.js's 193 languages |
+| `import { drawMarkdown } from '@isocialpractice/napkin-sketch/markdown'` | A whole Markdown file drawn as SVG |
+
+## A Markdown file
+
+| Call | Gives |
+| --- | --- |
+| `drawMarkdown(source, options?)` | `{ ok, svg, diagnostics, script }`: the file drawn as SVG, every diagnostic at a line of the file |
+| `markdownScript(source, options?)` | `{ script, diagnostics, page, bodyLine }`: the napkin script it becomes |
+| `readMarkdownFile(source, options?)` | `{ body, bodyLine, page, background, size, margin, font, given, diagnostics }` |
+| `options.size`, `options.margin` | The defaults for what the front matter leaves out: 16 and 40 |
+| `options.measure` | What the fit measures with: the built-in face's unless given |
+
+## Front matter
+
+| Key | Takes | Unless given |
+| --- | --- | --- |
+| `page` | `480 320`, `6in 4in`, or a width alone: `480` | The page fits the text, in point type |
+| `background` | `"#ffffff"`, `white`, or `none` | The page's own paper |
+| `size` | The text's size: `16`, `12pt` | `16` |
+| `margin` | One length, on every side | `40` |
+| `font` | A family name | The script's default |
+| Not YAML | `key: value` lines between `---` and `---` or `...`; anything else warns | |
+| Codes | `front-matter-key`, `front-matter-value`, `markdown-overflow`: warnings, at the file's lines | |
+
+## From the command line and the app
+
+| Want | Do |
+| --- | --- |
+| SVG and PNG of `notes.md` | `napkin-sketch draw notes.md --to svg,png` |
+| What its front matter cannot use | `napkin-sketch check notes.md` |
+| Standard input, or any extension, as Markdown | `napkin-sketch draw - --markdown` |
+| From Node | `drawFile('notes.md', { formats: ['svg', 'png'] })` in `@isocialpractice/napkin-sketch/node` |
+| In the app, following the file | File > Import, then **Linked**: a new layer, re-read as the file changes |
+| In the app, a copy of its own | File > Import, then **Raw Data**; Type > Embed Markdown makes a linked text one |
 
 ## Markdown Flow
 
@@ -21,6 +55,7 @@ Reminders for the Markdown and code readers: the entry, the calls that read with
 | `withMarkdownConfigs(text, configs)` | The text with the Markdown configurations it lacks |
 | `markdownMissing(text)` | Its fenced blocks in a language not installed |
 | `MARKDOWN_CONFIG_NAMES` | Markdown Heading 1 to 6, Code, Code Block, Quote, Link |
+| `MARKDOWN_THEME.headingRule`, `.codePanel` | The rule under headings 1 and 2; a code block's pad and rounded corners |
 | `markdownEnter(source, index)` | What Enter does there: a list or a quote carried on |
 
 ## Clean Language Accents

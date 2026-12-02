@@ -52,7 +52,7 @@
 <tr><td style="text-align:left"><code>-n, --new</code></td><td style="text-align:left">New sketch, using <code>unnamed</code> or the name passed as <code>[target]</code>.</td></tr>
 <tr><td style="text-align:left"><code>-f, --full-screen</code></td><td style="text-align:left">Open the GUI window full screen; the default window is maximized.</td></tr>
 <tr><td style="text-align:left"><code>--no-sandbox</code></td><td style="text-align:left">Launch Electron without Chromium's sandbox: for development on a Linux system that blocks it, never a release.</td></tr>
-<tr><td style="text-align:left"><code>-i, --import</code></td><td style="text-align:left">Import an SVG, PDF, PNG, JPEG, GIF or WebP into the opening sketch.</td></tr>
+<tr><td style="text-align:left"><code>-i, --import</code></td><td style="text-align:left">Import an SVG, PDF, PNG, JPEG, GIF, WebP or Markdown file into the opening sketch; a Markdown file asks Linked or Raw Data, and lands on a new layer.</td></tr>
 <tr><td style="text-align:left"><code>-m, --multiple-imports</code></td><td style="text-align:left">Import a comma-separated list of files, laid out in a grid.</td></tr>
 <tr><td style="text-align:left"><code>--sharpen</code></td><td style="text-align:left">Auto-sharpen a saved sketch so it appears more hand-drawn, then open.</td></tr>
 <tr><td style="text-align:left"><code>--install-gui</code></td><td style="text-align:left">Install the desktop app and Electron, about 100 MB, at this version.</td></tr>
@@ -81,7 +81,7 @@ commands never load Electron, so they work where the GUI cannot start:</p>
 <div class="table-wrap"><table>
 <thead><tr><th style="text-align:left">Command</th><th style="text-align:left">Description</th></tr></thead>
 <tbody>
-<tr><td style="text-align:left"><code>draw &lt;script | -&gt;</code></td><td style="text-align:left">Draw a napkin script to <code>svg</code>, <code>png</code>, <code>pdf</code>, <code>skbk</code> or <code>jsx</code> files (<code>--to</code>).</td></tr>
+<tr><td style="text-align:left"><code>draw &lt;script | -&gt;</code></td><td style="text-align:left">Draw a napkin script, or a Markdown file (<code>.md</code>, <code>.markdown</code>, or any input with <code>--markdown</code>), to <code>svg</code>, <code>png</code>, <code>pdf</code>, <code>skbk</code> or <code>jsx</code> files (<code>--to</code>).</td></tr>
 <tr><td style="text-align:left"><code>check &lt;script | -&gt;</code></td><td style="text-align:left">Read and run a script and report what is wrong; write nothing.</td></tr>
 <tr><td style="text-align:left"><code>render &lt;book.skbk&gt;</code></td><td style="text-align:left">Write a book as files (<code>--to</code>), or its figure as frames (<code>--animate</code>).</td></tr>
 <tr><td style="text-align:left"><code>verbs</code></td><td style="text-align:left">List napkin script's verbs by category, and the shape library.</td></tr>
@@ -116,6 +116,12 @@ napkin-sketch --import logo.svg
 
 # Open a new sketch with three files laid out in a grid
 napkin-sketch -m logo.svg,&quot;site map.svg&quot;,photo.png
+
+# Open a new sketch with notes.md imported, Linked or Raw Data, on a new layer
+napkin-sketch -i notes.md
+
+# Draw a Markdown file to SVG and PNG, its front matter the page
+napkin-sketch draw notes.md --to svg,png
 
 # Draw a napkin script to SVG and PNG, with no window
 napkin-sketch draw card.napkin --to svg,png --out out

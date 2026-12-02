@@ -93,6 +93,7 @@
 <ul>
 <li><code>--to svg,png</code> and <code>--to=svg,png</code> both work.</li>
 <li><code>-</code> in place of a script reads standard input.</li>
+<li>A <code>.md</code> or <code>.markdown</code> input, or any with <code>--markdown</code>, is a Markdown file: its front matter the page, its body one Markdown Flow text.</li>
 </ul>
 <h2 id="exit-codes">Exit codes<a class="anchor" href="#exit-codes" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
@@ -128,6 +129,8 @@
 <tr><td>A book the script copies in</td><td><code>napkin-sketch draw card.napkin --use badge=badge.skbk</code></td></tr>
 <tr><td>Links read from another folder</td><td><code>napkin-sketch draw card.napkin --base brand</code></td></tr>
 <tr><td>A check that fails on warnings</td><td><code>napkin-sketch check card.napkin --strict</code></td></tr>
+<tr><td>A Markdown file as SVG and PNG</td><td><code>napkin-sketch draw notes.md --to svg,png</code></td></tr>
+<tr><td>Markdown on standard input</td><td><code>napkin-sketch draw - --markdown &lt; notes.md</code></td></tr>
 <tr><td>Page 2 of a saved book</td><td><code>napkin-sketch render deck.skbk --page 2 --to png</code></td></tr>
 <tr><td>A figure's walk, a file a frame, no AI</td><td><code>napkin-sketch render hero.skbk --animate walk</code></td></tr>
 <tr><td>Every verb's grammar as JSON</td><td><code>napkin-sketch verbs --json</code></td></tr>

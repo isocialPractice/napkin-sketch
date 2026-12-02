@@ -68,7 +68,7 @@ export const DOC_CATEGORIES: ReadonlyArray<{ id: string; title: string; summary:
   {
     id: 'markdown',
     title: 'Markdown Flow and Clean Language Accents',
-    summary: "@isocialpractice/napkin-sketch/markdown: marked's lexer and highlight.js for napkin-sketch, Markdown read as a text shows it, code colored by its language, and a language installed beyond the common 36.",
+    summary: "@isocialpractice/napkin-sketch/markdown: marked's lexer and highlight.js for napkin-sketch, Markdown read as a text shows it, a whole Markdown file drawn with its front matter as the page, code colored by its language, and a language installed beyond the common 36.",
   },
   {
     id: 'engines',

@@ -41,36 +41,65 @@
 <article class="content">
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../index.html">Docs</a> <span class="sep">/</span> <a href="../index.html">Drawing from a script</a> <span class="sep">/</span> <a href="index.html">Markdown Flow and Clean Language Accents</a> <span class="sep">/</span> <span aria-current="page">Quickstart</span></nav>
 <h1 id="markdown-flow-and-clean-language-accents-quickstart">Markdown Flow and Clean Language Accents: quickstart<a class="anchor" href="#markdown-flow-and-clean-language-accents-quickstart" aria-label="Link to this section">#</a></h1>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#the-whole-thing-in-three-steps">The whole thing in three steps</a></li><li><a href="#from-the-command-line">From the command line</a></li><li><a href="#in-the-app">In the app</a></li><li><a href="#with-no-front-matter">With no front matter</a></li><li><a href="#the-same-from-a-script">The same from a script</a></li><li><a href="#another-language">Another language</a></li><li><a href="#where-to-go-next">Where to go next</a></li></ul></details>
 <p><a href="../index.html">API hub</a> · <a href="index.html">Reference</a> · <strong>Quickstart</strong> · <a href="cheatsheet.html">Cheatsheet</a></p>
-<p>A script with a Markdown Flow note and a colored code listing, drawn from
-Node with the readers that make them render.</p>
+<p>A Markdown file drawn as SVG from Node: its front matter gives the page, and
+its body renders as Markdown, its code colored.</p>
 <h2 id="the-whole-thing-in-three-steps">The whole thing in three steps<a class="anchor" href="#the-whole-thing-in-three-steps" aria-label="Link to this section">#</a></h2>
 <ol>
-<li>Save this as <code>notes.napkin</code>:</li>
+<li>Save this as <code>notes.md</code>:</li>
 </ol>
+<pre><code class="language-md">---
+page: 480 320
+background: &quot;#ffffff&quot;
+---
+&lt;!-- notes.md --&gt;
+## Acme Corp
+
+- Widgets up
+- Gadgets steady
+
+```python
+def total(prices):
+    return sum(prices)  # in cents
+```</code></pre>
+<ol start="2">
+<li>Save this as <code>drawMarked.mjs</code> beside it:</li>
+</ol>
+<pre><code class="language-js">// drawMarked.mjs
+import { drawMarkdown } from '@isocialpractice/napkin-sketch/markdown';
+import { readFile, writeFile } from 'node:fs/promises';
+
+const input = process.argv[2] ?? 'notes.md';
+const { svg, diagnostics } = drawMarkdown(await readFile(input, 'utf8'));
+await writeFile(input.replace(/\.(md|markdown)$/i, '') + '.svg', svg);
+console.log(diagnostics.length); // 0</code></pre>
+<ol start="3">
+<li>Run <code>node drawMarked.mjs notes.md</code>, and <code>notes.svg</code> appears: a 480 by 320
+page with &quot;Acme Corp&quot; over a rule, the two bullets, and the Python on a
+rounded panel, <code>def</code> and <code>return</code> red and the comment grey. The comment
+at the top shows nothing.</li>
+</ol>
+<h2 id="from-the-command-line">From the command line<a class="anchor" href="#from-the-command-line" aria-label="Link to this section">#</a></h2>
+<p><code>napkin-sketch draw notes.md --to svg,png</code> writes <code>notes.svg</code> and <code>notes.png</code>;
+<code>napkin-sketch check notes.md</code> says what the front matter could not use, each
+at its line. <code>--markdown</code> reads any input as a Markdown file, standard input
+among them.</p>
+<h2 id="in-the-app">In the app<a class="anchor" href="#in-the-app" aria-label="Link to this section">#</a></h2>
+<p>File &gt; Import a <code>.md</code> file and pick <strong>Linked</strong>, which follows the file as it
+is edited, or <strong>Raw Data</strong>, a copy you edit in the app. Either way it lands on
+a new layer named after the file.</p>
+<h2 id="with-no-front-matter">With no front matter<a class="anchor" href="#with-no-front-matter" aria-label="Link to this section">#</a></h2>
+<p>A file with no front matter is set as point type at the margin, and the page
+fits it: only the file's own newlines break a line. Give it <code>page: 480</code>, a
+width alone, for text that wraps on a page as tall as it needs.</p>
+<h2 id="the-same-from-a-script">The same from a script<a class="anchor" href="#the-same-from-a-script" aria-label="Link to this section">#</a></h2>
+<p>The heading, the bullets and the code are one Markdown Flow text, which a
+script writes with <code>markdown</code>:</p>
 <pre><code class="language-napkin">napkin 1
 page 480 320
 background #ffffff
-text &quot;## Acme Corp\n\n- **Widgets** up\n- Gadgets steady&quot; at 40 60 size 16 markdown
-font &quot;Consolas&quot; 14
-accent python
-text &quot;def total(prices):\n    return sum(prices)  # in cents&quot; at 40 200</code></pre>
-<ol start="2">
-<li>Save this as <code>draw.mjs</code> beside it:</li>
-</ol>
-<pre><code class="language-js">import { drawSvg } from '@isocialpractice/napkin-sketch';
-import '@isocialpractice/napkin-sketch/markdown';
-import { readFile, writeFile } from 'node:fs/promises';
-
-const { svg, diagnostics } = drawSvg(await readFile('notes.napkin', 'utf8'));
-await writeFile('notes.svg', svg);
-console.log(diagnostics.length); // 0</code></pre>
-<ol start="3">
-<li>Run <code>node draw.mjs</code>. <code>notes.svg</code> holds the heading and the bullets as the
-Markdown renders, and the code in Napkin Light: <code>def</code> and <code>return</code> red,
-the comment grey. Without the second import the note shows its Markdown
-as typed and the code is plain.</li>
-</ol>
+text &quot;## Acme Corp\n\n- Widgets up\n- Gadgets steady\n\n```python\ndef total(prices):\n    return sum(prices)  # in cents\n```&quot; at 40 40 size 16 box 400 markdown</code></pre>
 <h2 id="another-language">Another language<a class="anchor" href="#another-language" aria-label="Link to this section">#</a></h2>
 <p>Code in a language beyond the 36 common ones is plain until it is installed:</p>
 <pre><code class="language-js">import { registerAccentLanguage } from '@isocialpractice/napkin-sketch/markdown';
@@ -79,9 +108,10 @@ import fortran from 'highlight.js/lib/languages/fortran';
 registerAccentLanguage('fortran', fortran);</code></pre>
 <h2 id="where-to-go-next">Where to go next<a class="anchor" href="#where-to-go-next" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><a href="index.html">The reference</a>: every call, the themes, and readers of your
-own.</li>
+<li><a href="index.html">The reference</a>: the front matter, the three layouts, every
+call, the themes, and readers of your own.</li>
 <li><a href="cheatsheet.html">The cheatsheet</a>: the calls on one page.</li>
+<li><a href="../cli/index.html">The command line</a>: <code>draw</code> and <code>check</code> on a Markdown file.</li>
 <li><a href="../drawing/index.html#text">Drawing with napkin script</a>: the <code>markdown</code>
 flag, <code>textconfig</code> and <code>accent</code>.</li>
 </ul>

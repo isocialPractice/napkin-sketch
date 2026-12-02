@@ -41,9 +41,9 @@
 <article class="content">
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../index.html">Docs</a> <span class="sep">/</span> <a href="../index.html">Drawing from a script</a> <span class="sep">/</span> <a href="index.html">Markdown Flow and Clean Language Accents</a> <span class="sep">/</span> <span aria-current="page">Cheatsheet</span></nav>
 <h1 id="markdown-flow-and-clean-language-accents-cheatsheet">Markdown Flow and Clean Language Accents: cheatsheet<a class="anchor" href="#markdown-flow-and-clean-language-accents-cheatsheet" aria-label="Link to this section">#</a></h1>
-<details class="toc" open><summary>On this page</summary><ul><li><a href="#the-entry">The entry</a></li><li><a href="#markdown-flow">Markdown Flow</a></li><li><a href="#clean-language-accents">Clean Language Accents</a></li><li><a href="#themes">Themes</a></li><li><a href="#in-a-script">In a script</a></li><li><a href="#readers-of-your-own">Readers of your own</a></li></ul></details>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#the-entry">The entry</a></li><li><a href="#a-markdown-file">A Markdown file</a></li><li><a href="#front-matter">Front matter</a></li><li><a href="#from-the-command-line-and-the-app">From the command line and the app</a></li><li><a href="#markdown-flow">Markdown Flow</a></li><li><a href="#clean-language-accents">Clean Language Accents</a></li><li><a href="#themes">Themes</a></li><li><a href="#in-a-script">In a script</a></li><li><a href="#readers-of-your-own">Readers of your own</a></li></ul></details>
 <p><a href="../index.html">API hub</a> · <a href="index.html">Reference</a> · <a href="quickstart.html">Quickstart</a> · <strong>Cheatsheet</strong></p>
-<p>Reminders for the Markdown and code readers: the entry, the calls that read with it, languages and themes.</p>
+<p>Reminders for the Markdown and code readers: the entry, the calls that read with it, whole Markdown files, languages and themes.</p>
 <h2 id="the-entry">The entry<a class="anchor" href="#the-entry" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Import</th><th>Does</th></tr></thead>
@@ -51,6 +51,40 @@
 <tr><td><code>import '@isocialpractice/napkin-sketch/markdown'</code></td><td>Gives <code>@isocialpractice/napkin-sketch</code> marked's lexer and highlight.js with 36 languages</td></tr>
 <tr><td><code>import { markdownToType } from '@isocialpractice/napkin-sketch/markdown'</code></td><td>Markdown read with marked's lexer</td></tr>
 <tr><td><code>import { registerAccentLanguage } from '@isocialpractice/napkin-sketch/markdown'</code></td><td>One more of highlight.js's 193 languages</td></tr>
+<tr><td><code>import { drawMarkdown } from '@isocialpractice/napkin-sketch/markdown'</code></td><td>A whole Markdown file drawn as SVG</td></tr>
+</tbody></table></div>
+<h2 id="a-markdown-file">A Markdown file<a class="anchor" href="#a-markdown-file" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Call</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>drawMarkdown(source, options?)</code></td><td><code>{ ok, svg, diagnostics, script }</code>: the file drawn as SVG, every diagnostic at a line of the file</td></tr>
+<tr><td><code>markdownScript(source, options?)</code></td><td><code>{ script, diagnostics, page, bodyLine }</code>: the napkin script it becomes</td></tr>
+<tr><td><code>readMarkdownFile(source, options?)</code></td><td><code>{ body, bodyLine, page, background, size, margin, font, given, diagnostics }</code></td></tr>
+<tr><td><code>options.size</code>, <code>options.margin</code></td><td>The defaults for what the front matter leaves out: 16 and 40</td></tr>
+<tr><td><code>options.measure</code></td><td>What the fit measures with: the built-in face's unless given</td></tr>
+</tbody></table></div>
+<h2 id="front-matter">Front matter<a class="anchor" href="#front-matter" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Takes</th><th>Unless given</th></tr></thead>
+<tbody>
+<tr><td><code>page</code></td><td><code>480 320</code>, <code>6in 4in</code>, or a width alone: <code>480</code></td><td>The page fits the text, in point type</td></tr>
+<tr><td><code>background</code></td><td><code>&quot;#ffffff&quot;</code>, <code>white</code>, or <code>none</code></td><td>The page's own paper</td></tr>
+<tr><td><code>size</code></td><td>The text's size: <code>16</code>, <code>12pt</code></td><td><code>16</code></td></tr>
+<tr><td><code>margin</code></td><td>One length, on every side</td><td><code>40</code></td></tr>
+<tr><td><code>font</code></td><td>A family name</td><td>The script's default</td></tr>
+<tr><td>Not YAML</td><td><code>key: value</code> lines between <code>---</code> and <code>---</code> or <code>...</code>; anything else warns</td><td></td></tr>
+<tr><td>Codes</td><td><code>front-matter-key</code>, <code>front-matter-value</code>, <code>markdown-overflow</code>: warnings, at the file's lines</td><td></td></tr>
+</tbody></table></div>
+<h2 id="from-the-command-line-and-the-app">From the command line and the app<a class="anchor" href="#from-the-command-line-and-the-app" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Want</th><th>Do</th></tr></thead>
+<tbody>
+<tr><td>SVG and PNG of <code>notes.md</code></td><td><code>napkin-sketch draw notes.md --to svg,png</code></td></tr>
+<tr><td>What its front matter cannot use</td><td><code>napkin-sketch check notes.md</code></td></tr>
+<tr><td>Standard input, or any extension, as Markdown</td><td><code>napkin-sketch draw - --markdown</code></td></tr>
+<tr><td>From Node</td><td><code>drawFile('notes.md', { formats: ['svg', 'png'] })</code> in <code>@isocialpractice/napkin-sketch/node</code></td></tr>
+<tr><td>In the app, following the file</td><td>File &gt; Import, then <strong>Linked</strong>: a new layer, re-read as the file changes</td></tr>
+<tr><td>In the app, a copy of its own</td><td>File &gt; Import, then <strong>Raw Data</strong>; Type &gt; Embed Markdown makes a linked text one</td></tr>
 </tbody></table></div>
 <h2 id="markdown-flow">Markdown Flow<a class="anchor" href="#markdown-flow" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
@@ -61,6 +95,7 @@
 <tr><td><code>withMarkdownConfigs(text, configs)</code></td><td>The text with the Markdown configurations it lacks</td></tr>
 <tr><td><code>markdownMissing(text)</code></td><td>Its fenced blocks in a language not installed</td></tr>
 <tr><td><code>MARKDOWN_CONFIG_NAMES</code></td><td>Markdown Heading 1 to 6, Code, Code Block, Quote, Link</td></tr>
+<tr><td><code>MARKDOWN_THEME.headingRule</code>, <code>.codePanel</code></td><td>The rule under headings 1 and 2; a code block's pad and rounded corners</td></tr>
 <tr><td><code>markdownEnter(source, index)</code></td><td>What Enter does there: a list or a quote carried on</td></tr>
 </tbody></table></div>
 <h2 id="clean-language-accents">Clean Language Accents<a class="anchor" href="#clean-language-accents" aria-label="Link to this section">#</a></h2>

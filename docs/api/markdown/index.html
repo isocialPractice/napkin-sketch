@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markdown Flow and Clean Language Accents - napkin-sketch</title>
-<meta name="description" content="@isocialpractice/napkin-sketch/markdown: marked's lexer and highlight.js for napkin-sketch, Markdown read as a text shows it, code colored by its language, and a language installed beyond the common 36.">
+<meta name="description" content="@isocialpractice/napkin-sketch/markdown: marked's lexer and highlight.js for napkin-sketch, Markdown read as a text shows it, a whole Markdown file drawn with its front matter as the page, code colored by its language, and a language installed beyond the common 36.">
 <meta name="generator" content="napkin-sketch npm run site">
 <link rel="icon" href="../../assets/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../assets/site.css">
@@ -46,8 +46,9 @@
 <p><code>@isocialpractice/napkin-sketch/markdown</code> gives <code>@isocialpractice/napkin-sketch</code> its readers: marked's lexer, so
 a Markdown Flow text draws as its Markdown renders, and highlight.js, so code
 is colored as its language reads it. This page is the reference for that
-entry, for the calls in <code>@isocialpractice/napkin-sketch</code> that read with what it gives, and for
-installing a language beyond the 36 common ones.</p>
+entry, for the calls in <code>@isocialpractice/napkin-sketch</code> that read with what it gives, for
+drawing a whole Markdown file, and for installing a language beyond the 36
+common ones.</p>
 <p><strong>Contents</strong></p>
 <ul>
 <li><a href="#what-this-is">What this is</a></li>
@@ -57,6 +58,7 @@ installing a language beyond the 36 common ones.</p>
 <li><a href="#the-entry">The entry</a></li>
 <li><a href="#reading-markdown-markdowntotype">Reading Markdown: markdownToType</a></li>
 <li><a href="#a-text-in-markdown-flow">A text in Markdown Flow</a></li>
+<li><a href="#drawing-a-markdown-file-drawmarkdown-and-markdownscript">Drawing a Markdown file: drawMarkdown and markdownScript</a></li>
 <li><a href="#coloring-code-accentruns">Coloring code: accentRuns</a></li>
 <li><a href="#installing-a-language-registeraccentlanguage">Installing a language: registerAccentLanguage</a></li>
 <li><a href="#themes-and-the-page">Themes and the page</a></li>
@@ -81,6 +83,11 @@ Markdown Flow text as its Markdown renders, colors a fenced code block whose
 language is installed, and colors a paragraph's <code>accent</code>: on the page, in SVG,
 PDF and PNG, and in an Illustrator script. The command line, the app and
 <code>@isocialpractice/napkin-sketch/node</code> import it already.</p>
+<p>A whole Markdown file draws too. <code>drawMarkdown</code> reads the file's front
+matter into a page, sets its body on that page as one Markdown Flow text, and
+gives the SVG; <code>markdownScript</code> gives the napkin script the file becomes,
+which <code>napkin-sketch draw notes.md</code> draws in every format and the app
+imports onto a layer of its own.</p>
 <h2 id="the-mental-model">The mental model<a class="anchor" href="#the-mental-model" aria-label="Link to this section">#</a></h2>
 <pre><code class="language-text"> import '@isocialpractice/napkin-sketch/markdown'
     --&gt; setMarkdownLexer(marked's lexer)          Markdown Flow reads with it
@@ -88,7 +95,9 @@ PDF and PNG, and in an Illustrator script. The command line, the app and
 
  a text, flow markdown --&gt; markdownToType --&gt; what is shown: text, runs, paragraphs
  code + a language    --&gt; accentRuns     --&gt; colored runs, in Napkin Light or Dark
- registerAccentLanguage(id, definition)   --&gt; one more of highlight.js's 193</code></pre>
+ registerAccentLanguage(id, definition)   --&gt; one more of highlight.js's 193
+ notes.md: front matter + body --&gt; markdownScript --&gt; page, background, one text
+                               --&gt; drawMarkdown   --&gt; that script drawn as SVG</code></pre>
 <p>What is drawn is worked out as the text is laid out, never stored: the
 Markdown stays the text, and the accent stays the paragraph's language.</p>
 <h2 id="reference">Reference<a class="anchor" href="#reference" aria-label="Link to this section">#</a></h2>
@@ -97,6 +106,9 @@ Markdown stays the text, and the accent stays the paragraph's language.</p>
 <thead><tr><th>Export</th><th>What it is</th></tr></thead>
 <tbody>
 <tr><td><code>markdownToType(source, theme?, options?)</code></td><td>Markdown read with marked's lexer: what a text shows</td></tr>
+<tr><td><code>drawMarkdown(source, options?)</code></td><td>A whole Markdown file drawn as SVG: <code>{ ok, svg, diagnostics, script }</code></td></tr>
+<tr><td><code>markdownScript(source, options?)</code></td><td>The napkin script a Markdown file becomes: <code>{ script, diagnostics, page, bodyLine }</code></td></tr>
+<tr><td><code>readMarkdownFile(source, options?)</code></td><td>A Markdown file's front matter, read, and its body</td></tr>
 <tr><td><code>registerAccentLanguage(id, definition?)</code></td><td>Installs a language; true when it is installed</td></tr>
 <tr><td><code>unregisterAccentLanguage(id)</code></td><td>Takes a language away: its code is plain from then on</td></tr>
 <tr><td><code>accentLanguagesInstalled()</code></td><td>The ids installed now, the 36 common ones to begin with</td></tr>
@@ -134,6 +146,77 @@ so restyling one restyles every text that uses it. <code>withMarkdownConfigs</co
 gives a text the ones it is missing, <code>markdownShown</code> is the text as it is
 drawn, and <code>markdownMissing</code> names the fenced blocks whose language is not
 installed.</p>
+<p>Headings 1 and 2 have a rule under them, and a fenced or indented code block
+sits on one panel, padded round its lines and rounded at its corners, as
+GitHub shows them. <code>MARKDOWN_THEME.headingRule</code> holds the levels, the rule's
+color and its gap below the heading (<code>[1, 2]</code>, <code>#d0d7de</code>, 0.3 of the
+heading's size); <code>MARKDOWN_THEME.codePanel</code> holds the panel's pad and its
+corners' radius (0.85 and 0.4 of the text's size). The rule reaches the
+frame's side, or in point type as far as the widest line; the panel is the
+frame's width, or the widest code line and its pads. An HTML comment shows
+nothing, and the caret in it shows it as typed; any other HTML shows as it is
+written.</p>
+<h3 id="drawing-a-markdown-file-drawmarkdown-and-markdownscript">Drawing a Markdown file: drawMarkdown and markdownScript<a class="anchor" href="#drawing-a-markdown-file-drawmarkdown-and-markdownscript" aria-label="Link to this section">#</a></h3>
+<p><code>drawMarkdown(source)</code> draws a Markdown file's text as SVG, and
+<code>markdownScript(source)</code> gives the napkin script it draws, for <code>evaluate</code>,
+<code>renderBook</code> or a saved <code>.napkin</code>. A file may open with front matter: a <code>---</code>
+line, <code>key: value</code> lines, and a closing <code>---</code> or <code>...</code> line.</p>
+<pre><code class="language-md">---
+page: 480 320
+background: &quot;#ffffff&quot;
+---
+&lt;!-- notes.md --&gt;
+## Acme Corp
+
+- Widgets up
+- Gadgets steady
+
+```python
+def total(prices):
+    return sum(prices)  # in cents
+```</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>Key</th><th>Value</th><th>Unless given</th></tr></thead>
+<tbody>
+<tr><td><code>page</code></td><td>A width and a height, or a width alone, in px, in, mm or pt: <code>480 320</code>, <code>6in 4in</code>, <code>480, 320</code></td><td>The page fits the text</td></tr>
+<tr><td><code>background</code></td><td>A color as a script writes one (<code>#ffffff</code>, <code>white</code>), or <code>none</code> for a transparent page</td><td>The page's own paper</td></tr>
+<tr><td><code>size</code></td><td>The text's size</td><td><code>16</code></td></tr>
+<tr><td><code>margin</code></td><td>One length, on every side</td><td><code>40</code></td></tr>
+<tr><td><code>font</code></td><td>A family name</td><td>The script's default</td></tr>
+</tbody></table></div>
+<p>A value may be quoted. Unquoted, <code>#ffffff</code> is the color, where YAML would read
+a comment; a comment after a space (<code>size: 16 # body</code>) is left off. Blank
+lines and <code>#</code> lines are skipped. The body is everything after the front
+matter, its trailing blank lines left off; a file that does not open with
+<code>---</code>, or has no closing line, is all body.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Front matter</th><th>The page</th><th>The text</th></tr></thead>
+<tbody>
+<tr><td><code>page: W H</code></td><td>W by H</td><td>Area type W less both margins wide, at the margin; what runs past the bottom is cut, and said</td></tr>
+<tr><td><code>page: W</code></td><td>W wide, as tall as the text and both margins</td><td>Area type, as above</td></tr>
+<tr><td>none</td><td>As wide and as tall as the text and its margins</td><td>Point type at the margin: only the file's own newlines break a line</td></tr>
+</tbody></table></div>
+<p>For the file above, <code>markdownScript</code> gives:</p>
+<pre><code class="language-napkin">napkin 1
+page 480 320
+background #ffffff
+text &quot;&lt;!-- notes.md --&gt;\n## Acme Corp\n\n- Widgets up\n- Gadgets steady\n\n```python\ndef total(prices):\n    return sum(prices)  # in cents\n```&quot; at 40 40 size 16 box 400 markdown</code></pre>
+<p><code>readMarkdownFile(source)</code> gives the front matter read and the body:
+<code>{ body, bodyLine, page, background, size, margin, font, given, diagnostics }</code>,
+every length in pixels. The fit lays the text out with <code>options.measure</code>, the
+built-in face's unless given, and rounds up to whole pixels; <code>options.size</code> and
+<code>options.margin</code> are the defaults for what the front matter leaves out.</p>
+<p>Every diagnostic is at a line of the Markdown file: the front matter's at its
+key, and what running the script reports at the body's first line, since the
+whole body is one text. All three of the file's own codes are warnings, and the
+file still draws:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Code</th><th>Said when</th></tr></thead>
+<tbody>
+<tr><td><code>front-matter-key</code></td><td>A key the front matter does not take, a key given twice, or a line that is not <code>key: value</code>, such as a YAML list</td></tr>
+<tr><td><code>front-matter-value</code></td><td>A value that does not read, or a margin that leaves no room across the page; the default is used</td></tr>
+<tr><td><code>markdown-overflow</code></td><td>The text runs past the bottom of a page the front matter fixes; <code>page: &lt;width&gt;</code> alone fits it</td></tr>
+</tbody></table></div>
 <h3 id="coloring-code-accentruns">Coloring code: accentRuns<a class="anchor" href="#coloring-code-accentruns" aria-label="Link to this section">#</a></h3>
 <p><code>accentRuns(code, language)</code> colors code as a language reads it: its <code>runs</code>,
 each a stretch, the highlight.js scope that colors it and the color; the
@@ -196,6 +279,16 @@ diagnostics.length; // 0</code></pre>
 <p>The same script draws its heading, bullets and colored code from the command
 line, which imports the entry already:
 <code>napkin-sketch draw note.napkin --to svg,png</code>.</p>
+<p>The Markdown file above, <code>notes.md</code>, drawn from a file and written beside it:</p>
+<pre><code class="language-js">import { drawMarkdown } from '@isocialpractice/napkin-sketch/markdown';
+import { readFile, writeFile } from 'node:fs/promises';
+
+const { svg, diagnostics } = drawMarkdown(await readFile('notes.md', 'utf8'));
+await writeFile('notes.svg', svg);
+diagnostics.length; // 0</code></pre>
+<p><code>notes.svg</code> is the 480 by 320 page: &quot;Acme Corp&quot; with its rule, the two
+bullets, and the Python on its panel. <code>napkin-sketch draw notes.md --to
+svg,png</code> writes the same from the command line.</p>
 <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>No readers, no rendering.</strong> Without the entry - or readers of one's own -
@@ -204,6 +297,12 @@ text is never lost, only drawn as it is.</li>
 <li><strong>Images are their alt text.</strong> A Markdown image is not fetched.</li>
 <li><strong>Detection guesses.</strong> <code>auto</code> and detection pick the installed language
 code reads most like; a short snippet may read as another.</li>
+<li><strong>Front matter is <code>key: value</code> lines, not YAML.</strong> A list, a nested key or
+a multi-line value is passed over, with a warning.</li>
+<li><strong>A PNG without <code>--font</code> sets code in the built-in face</strong>, as every other
+text: its colors and panel are there, its monospace is not.</li>
+<li><strong>A long line in point type makes a wide page</strong>, since only the file's
+newlines break a line; <code>page: &lt;width&gt;</code> sets the text in a frame that wraps.</li>
 <li><strong>The entry is ESM</strong>, as <code>@isocialpractice/napkin-sketch</code> is, and holds marked and
 highlight.js's common set: about 390 KB.</li>
 </ul>
@@ -218,12 +317,18 @@ the script keeps the id.</li>
 drawn is worked out then.</li>
 <li><strong>Read <code>missing</code></strong> from <code>accentRuns</code>, and <code>markdownMissing(text)</code>, to say
 which languages a drawing needs installed.</li>
+<li><strong>Draw a whole Markdown file with <code>drawMarkdown</code></strong>, or
+<code>napkin-sketch draw notes.md</code>; give it <code>page: &lt;width&gt;</code> front matter for text
+that wraps, and read each diagnostic's <code>line</code>, which is the file's.</li>
 </ul>
 <h2 id="see-also">See also<a class="anchor" href="#see-also" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="../drawing/index.html#text">Drawing with napkin script</a>: <code>text ...
 markdown</code>, <code>textconfig</code> and <code>accent</code>.</li>
-<li><a href="../node/index.html">Using napkin-sketch from code</a>: the package's entries.</li>
+<li><a href="../node/index.html">Using napkin-sketch from code</a>: the package's entries,
+and <code>drawFile('notes.md')</code>.</li>
+<li><a href="../cli/index.html">The command line</a>: <code>draw</code> and <code>check</code> on a Markdown file,
+and <code>--markdown</code>.</li>
 <li><a href="../engines/index.html">The drawing engines</a>: the type engine, Text
 Configurations and the layout these readers feed.</li>
 <li><a href="https://github.com/isocialPractice/napkin-sketch/tree/main/src/markdown"><code>src/markdown/</code></a>: the entry, marked's lexer and

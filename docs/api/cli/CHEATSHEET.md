@@ -56,6 +56,7 @@ Reminders for the four commands: their flags, exit codes, the JSON report and th
 
 - `--to svg,png` and `--to=svg,png` both work.
 - `-` in place of a script reads standard input.
+- A `.md` or `.markdown` input, or any with `--markdown`, is a Markdown file: its front matter the page, its body one Markdown Flow text.
 
 ## Exit codes
 
@@ -93,6 +94,8 @@ Reminders for the four commands: their flags, exit codes, the JSON report and th
 | A book the script copies in | `napkin-sketch draw card.napkin --use badge=badge.skbk` |
 | Links read from another folder | `napkin-sketch draw card.napkin --base brand` |
 | A check that fails on warnings | `napkin-sketch check card.napkin --strict` |
+| A Markdown file as SVG and PNG | `napkin-sketch draw notes.md --to svg,png` |
+| Markdown on standard input | `napkin-sketch draw - --markdown < notes.md` |
 | Page 2 of a saved book | `napkin-sketch render deck.skbk --page 2 --to png` |
 | A figure's walk, a file a frame, no AI | `napkin-sketch render hero.skbk --animate walk` |
 | Every verb's grammar as JSON | `napkin-sketch verbs --json` |

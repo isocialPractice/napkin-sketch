@@ -226,7 +226,8 @@ test("the README's moved sections link to pages the site has", () => {
   const links = [...readme.matchAll(/\]\((https:\/\/isocialpractice\.github\.io\/napkin-sketch\/[^)]*)\)/g)].map((m) => m[1]);
   assert.ok(links.length >= 20, `the README links the site (${links.length})`);
   for (const link of links) {
-    const [path, anchor] = link.slice(SITE_URL.length).split('#');
+    // The site's root is its index page.
+    const [path, anchor] = (link.slice(SITE_URL.length) || 'index.html').split('#');
     assert.ok(SITE_PAGES.some((page) => page.out === path), `${link}: no such page`);
     if (anchor) assert.ok(ids(html(path)).has(anchor), `${link}: no such heading`);
   }
@@ -234,7 +235,8 @@ test("the README's moved sections link to pages the site has", () => {
   for (const heading of ['Embedding the editor', 'Animation Mode', 'Drawing from a script', 'The graphic-designer helper', 'The scripting helper']) {
     assert.match(readme, new RegExp(`^#{2,3} \\[${heading}\\]\\(`, 'm'), heading);
   }
-  assert.match(readme, /^`Ctrl \+ click` to view \[napkin-sketch documentation\]\(https:\/\/isocialpractice\.github\.io\/napkin-sketch\/index\.html\)/m);
+  // The link line as the new-repo shape writes it, nothing to preview, so one line with a period.
+  assert.match(readme, /^# napkin-sketch\r?\n\r?\n`Ctrl \+ click` to \[read the docs\]\(https:\/\/isocialpractice\.github\.io\/napkin-sketch\/\)\.\r?\n/);
 });
 
 test("the napkin examples moved out of the README still run", () => {

@@ -35,7 +35,7 @@
     {
       "id": "markdown",
       "title": "Markdown Flow and Clean Language Accents",
-      "summary": "@isocialpractice/napkin-sketch/markdown: marked's lexer and highlight.js for napkin-sketch, Markdown read as a text shows it, code colored by its language, and a language installed beyond the common 36."
+      "summary": "@isocialpractice/napkin-sketch/markdown: marked's lexer and highlight.js for napkin-sketch, Markdown read as a text shows it, a whole Markdown file drawn with its front matter as the page, code colored by its language, and a language installed beyond the common 36."
     },
     {
       "id": "engines",
@@ -61,7 +61,7 @@
       "title": "The napkin-sketch API",
       "summary": "Draw without a pointer. napkin-sketch has a language, napkin script, that says what to draw one instruction a line, and a composition API that builds a graphic in code. Both write SVG and PNG, and a drawing also PDF, the app's own `.skbk` and an Illustrator script, with no window, no browser and no native library, from a shell, from Node, or from any language that can start a process.",
       "lines": 155,
-      "tokens": 3002
+      "tokens": 3032
     },
     {
       "path": "API-QUICKSTART.md",
@@ -79,7 +79,7 @@
       "title": "API cheatsheet",
       "summary": "The whole API on one page: every verb, the command line, the imports, the render options and the exit codes.",
       "lines": 150,
-      "tokens": 6668
+      "tokens": 6684
     },
     {
       "path": "docs/api/language/README.md",
@@ -195,8 +195,8 @@
       "kind": "verbose",
       "title": "The napkin-sketch command line",
       "summary": "`napkin-sketch draw` turns a napkin script into files - SVG, PNG, PDF, a `.skbk` the app opens, or an Illustrator script - with no window, and without loading Electron at all. `check` reads and runs a script and writes nothing, `render` writes a sketch book the app saved, and `verbs` lists the language. `vendor` copies parts of the package into a project that installs nothing, and `prune` cuts a project's install down to the parts it keeps. This page is the reference for the six commands, their exit codes and their JSON report, and for calling them from other languages.",
-      "lines": 417,
-      "tokens": 5477
+      "lines": 450,
+      "tokens": 5936
     },
     {
       "path": "docs/api/cli/QUICKSTART.md",
@@ -204,8 +204,8 @@
       "kind": "quickstart",
       "title": "The napkin-sketch command line: quickstart",
       "summary": "Four commands draw, check and write napkin scripts from a shell, or from any language that can start a process, without opening a window; this is the path from an install to files drawn on the command line.",
-      "lines": 106,
-      "tokens": 793
+      "lines": 108,
+      "tokens": 820
     },
     {
       "path": "docs/api/cli/CHEATSHEET.md",
@@ -213,8 +213,8 @@
       "kind": "cheatsheet",
       "title": "The napkin-sketch command line: cheatsheet",
       "summary": "Reminders for the four commands: their flags, exit codes, the JSON report and the calls from other languages.",
-      "lines": 122,
-      "tokens": 2257
+      "lines": 125,
+      "tokens": 2331
     },
     {
       "path": "docs/api/node/README.md",
@@ -222,8 +222,8 @@
       "kind": "verbose",
       "title": "Using napkin-sketch from code",
       "summary": "The package has six entries. `@isocialpractice/napkin-sketch` holds everything that runs anywhere - the editor, the data model, the engines, the composition API and the napkin script language - and reads no file. `@isocialpractice/napkin-sketch/node` holds what reads and writes files, for Node. `@isocialpractice/napkin-sketch/markdown` gives the first its Markdown and code readers. Three more are parts of the first, each for a page that loads that part and nothing else: `@isocialpractice/napkin-sketch/graphic-design`, the composition API; `@isocialpractice/napkin-sketch/sharpen`, the auto-sharpen engine; and `@isocialpractice/napkin-sketch/engines`, the engines the tools stand on. This page is the reference for them as a program uses them: importing them, drawing a script, writing files, the result object, and what is an error value and what throws.",
-      "lines": 388,
-      "tokens": 5142
+      "lines": 399,
+      "tokens": 5371
     },
     {
       "path": "docs/api/node/QUICKSTART.md",
@@ -248,27 +248,27 @@
       "category": "markdown",
       "kind": "verbose",
       "title": "Markdown Flow and Clean Language Accents",
-      "summary": "`@isocialpractice/napkin-sketch/markdown` gives `@isocialpractice/napkin-sketch` its readers: marked's lexer, so a Markdown Flow text draws as its Markdown renders, and highlight.js, so code is colored as its language reads it. This page is the reference for that entry, for the calls in `@isocialpractice/napkin-sketch` that read with what it gives, and for installing a language beyond the 36 common ones.",
-      "lines": 233,
-      "tokens": 2669
+      "summary": "`@isocialpractice/napkin-sketch/markdown` gives `@isocialpractice/napkin-sketch` its readers: marked's lexer, so a Markdown Flow text draws as its Markdown renders, and highlight.js, so code is colored as its language reads it. This page is the reference for that entry, for the calls in `@isocialpractice/napkin-sketch` that read with what it gives, for drawing a whole Markdown file, and for installing a language beyond the 36 common ones.",
+      "lines": 354,
+      "tokens": 4169
     },
     {
       "path": "docs/api/markdown/QUICKSTART.md",
       "category": "markdown",
       "kind": "quickstart",
       "title": "Markdown Flow and Clean Language Accents: quickstart",
-      "summary": "A script with a Markdown Flow note and a colored code listing, drawn from Node with the readers that make them render.",
-      "lines": 56,
-      "tokens": 446
+      "summary": "A Markdown file drawn as SVG from Node: its front matter gives the page, and its body renders as Markdown, its code colored.",
+      "lines": 96,
+      "tokens": 744
     },
     {
       "path": "docs/api/markdown/CHEATSHEET.md",
       "category": "markdown",
       "kind": "cheatsheet",
       "title": "Markdown Flow and Clean Language Accents: cheatsheet",
-      "summary": "Reminders for the Markdown and code readers: the entry, the calls that read with it, languages and themes.",
-      "lines": 62,
-      "tokens": 727
+      "summary": "Reminders for the Markdown and code readers: the entry, the calls that read with it, whole Markdown files, languages and themes.",
+      "lines": 97,
+      "tokens": 1248
     },
     {
       "path": "docs/api/engines/README.md",

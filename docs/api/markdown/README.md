@@ -5,8 +5,9 @@
 `@isocialpractice/napkin-sketch/markdown` gives `@isocialpractice/napkin-sketch` its readers: marked's lexer, so
 a Markdown Flow text draws as its Markdown renders, and highlight.js, so code
 is colored as its language reads it. This page is the reference for that
-entry, for the calls in `@isocialpractice/napkin-sketch` that read with what it gives, and for
-installing a language beyond the 36 common ones.
+entry, for the calls in `@isocialpractice/napkin-sketch` that read with what it gives, for
+drawing a whole Markdown file, and for installing a language beyond the 36
+common ones.
 
 **Contents**
 
@@ -16,6 +17,7 @@ installing a language beyond the 36 common ones.
   - [The entry](#the-entry)
   - [Reading Markdown: markdownToType](#reading-markdown-markdowntotype)
   - [A text in Markdown Flow](#a-text-in-markdown-flow)
+  - [Drawing a Markdown file: drawMarkdown and markdownScript](#drawing-a-markdown-file-drawmarkdown-and-markdownscript)
   - [Coloring code: accentRuns](#coloring-code-accentruns)
   - [Installing a language: registerAccentLanguage](#installing-a-language-registeraccentlanguage)
   - [Themes and the page](#themes-and-the-page)
@@ -42,6 +44,12 @@ language is installed, and colors a paragraph's `accent`: on the page, in SVG,
 PDF and PNG, and in an Illustrator script. The command line, the app and
 `@isocialpractice/napkin-sketch/node` import it already.
 
+A whole Markdown file draws too. `drawMarkdown` reads the file's front
+matter into a page, sets its body on that page as one Markdown Flow text, and
+gives the SVG; `markdownScript` gives the napkin script the file becomes,
+which `napkin-sketch draw notes.md` draws in every format and the app
+imports onto a layer of its own.
+
 ## The mental model
 
 ```text
@@ -52,6 +60,8 @@ PDF and PNG, and in an Illustrator script. The command line, the app and
  a text, flow markdown --> markdownToType --> what is shown: text, runs, paragraphs
  code + a language    --> accentRuns     --> colored runs, in Napkin Light or Dark
  registerAccentLanguage(id, definition)   --> one more of highlight.js's 193
+ notes.md: front matter + body --> markdownScript --> page, background, one text
+                               --> drawMarkdown   --> that script drawn as SVG
 ```
 
 What is drawn is worked out as the text is laid out, never stored: the
@@ -64,6 +74,9 @@ Markdown stays the text, and the accent stays the paragraph's language.
 | Export | What it is |
 | --- | --- |
 | `markdownToType(source, theme?, options?)` | Markdown read with marked's lexer: what a text shows |
+| `drawMarkdown(source, options?)` | A whole Markdown file drawn as SVG: `{ ok, svg, diagnostics, script }` |
+| `markdownScript(source, options?)` | The napkin script a Markdown file becomes: `{ script, diagnostics, page, bodyLine }` |
+| `readMarkdownFile(source, options?)` | A Markdown file's front matter, read, and its body |
 | `registerAccentLanguage(id, definition?)` | Installs a language; true when it is installed |
 | `unregisterAccentLanguage(id)` | Takes a language away: its code is plain from then on |
 | `accentLanguagesInstalled()` | The ids installed now, the 36 common ones to begin with |
@@ -112,6 +125,87 @@ so restyling one restyles every text that uses it. `withMarkdownConfigs`
 gives a text the ones it is missing, `markdownShown` is the text as it is
 drawn, and `markdownMissing` names the fenced blocks whose language is not
 installed.
+
+Headings 1 and 2 have a rule under them, and a fenced or indented code block
+sits on one panel, padded round its lines and rounded at its corners, as
+GitHub shows them. `MARKDOWN_THEME.headingRule` holds the levels, the rule's
+color and its gap below the heading (`[1, 2]`, `#d0d7de`, 0.3 of the
+heading's size); `MARKDOWN_THEME.codePanel` holds the panel's pad and its
+corners' radius (0.85 and 0.4 of the text's size). The rule reaches the
+frame's side, or in point type as far as the widest line; the panel is the
+frame's width, or the widest code line and its pads. An HTML comment shows
+nothing, and the caret in it shows it as typed; any other HTML shows as it is
+written.
+
+### Drawing a Markdown file: drawMarkdown and markdownScript
+
+`drawMarkdown(source)` draws a Markdown file's text as SVG, and
+`markdownScript(source)` gives the napkin script it draws, for `evaluate`,
+`renderBook` or a saved `.napkin`. A file may open with front matter: a `---`
+line, `key: value` lines, and a closing `---` or `...` line.
+
+````md
+---
+page: 480 320
+background: "#ffffff"
+---
+<!-- notes.md -->
+## Acme Corp
+
+- Widgets up
+- Gadgets steady
+
+```python
+def total(prices):
+    return sum(prices)  # in cents
+```
+````
+
+| Key | Value | Unless given |
+| --- | --- | --- |
+| `page` | A width and a height, or a width alone, in px, in, mm or pt: `480 320`, `6in 4in`, `480, 320` | The page fits the text |
+| `background` | A color as a script writes one (`#ffffff`, `white`), or `none` for a transparent page | The page's own paper |
+| `size` | The text's size | `16` |
+| `margin` | One length, on every side | `40` |
+| `font` | A family name | The script's default |
+
+A value may be quoted. Unquoted, `#ffffff` is the color, where YAML would read
+a comment; a comment after a space (`size: 16 # body`) is left off. Blank
+lines and `#` lines are skipped. The body is everything after the front
+matter, its trailing blank lines left off; a file that does not open with
+`---`, or has no closing line, is all body.
+
+| Front matter | The page | The text |
+| --- | --- | --- |
+| `page: W H` | W by H | Area type W less both margins wide, at the margin; what runs past the bottom is cut, and said |
+| `page: W` | W wide, as tall as the text and both margins | Area type, as above |
+| none | As wide and as tall as the text and its margins | Point type at the margin: only the file's own newlines break a line |
+
+For the file above, `markdownScript` gives:
+
+```napkin
+napkin 1
+page 480 320
+background #ffffff
+text "<!-- notes.md -->\n## Acme Corp\n\n- Widgets up\n- Gadgets steady\n\n```python\ndef total(prices):\n    return sum(prices)  # in cents\n```" at 40 40 size 16 box 400 markdown
+```
+
+`readMarkdownFile(source)` gives the front matter read and the body:
+`{ body, bodyLine, page, background, size, margin, font, given, diagnostics }`,
+every length in pixels. The fit lays the text out with `options.measure`, the
+built-in face's unless given, and rounds up to whole pixels; `options.size` and
+`options.margin` are the defaults for what the front matter leaves out.
+
+Every diagnostic is at a line of the Markdown file: the front matter's at its
+key, and what running the script reports at the body's first line, since the
+whole body is one text. All three of the file's own codes are warnings, and the
+file still draws:
+
+| Code | Said when |
+| --- | --- |
+| `front-matter-key` | A key the front matter does not take, a key given twice, or a line that is not `key: value`, such as a YAML list |
+| `front-matter-value` | A value that does not read, or a margin that leaves no room across the page; the default is used |
+| `markdown-overflow` | The text runs past the bottom of a page the front matter fixes; `page: <width>` alone fits it |
 
 ### Coloring code: accentRuns
 
@@ -197,6 +291,21 @@ The same script draws its heading, bullets and colored code from the command
 line, which imports the entry already:
 `napkin-sketch draw note.napkin --to svg,png`.
 
+The Markdown file above, `notes.md`, drawn from a file and written beside it:
+
+```js
+import { drawMarkdown } from '@isocialpractice/napkin-sketch/markdown';
+import { readFile, writeFile } from 'node:fs/promises';
+
+const { svg, diagnostics } = drawMarkdown(await readFile('notes.md', 'utf8'));
+await writeFile('notes.svg', svg);
+diagnostics.length; // 0
+```
+
+`notes.svg` is the 480 by 320 page: "Acme Corp" with its rule, the two
+bullets, and the Python on its panel. `napkin-sketch draw notes.md --to
+svg,png` writes the same from the command line.
+
 ## Limits
 
 - **No readers, no rendering.** Without the entry - or readers of one's own -
@@ -205,6 +314,12 @@ line, which imports the entry already:
 - **Images are their alt text.** A Markdown image is not fetched.
 - **Detection guesses.** `auto` and detection pick the installed language
   code reads most like; a short snippet may read as another.
+- **Front matter is `key: value` lines, not YAML.** A list, a nested key or
+  a multi-line value is passed over, with a warning.
+- **A PNG without `--font` sets code in the built-in face**, as every other
+  text: its colors and panel are there, its monospace is not.
+- **A long line in point type makes a wide page**, since only the file's
+  newlines break a line; `page: <width>` sets the text in a frame that wraps.
 - **The entry is ESM**, as `@isocialpractice/napkin-sketch` is, and holds marked and
   highlight.js's common set: about 390 KB.
 
@@ -219,12 +334,18 @@ line, which imports the entry already:
   drawn is worked out then.
 - **Read `missing`** from `accentRuns`, and `markdownMissing(text)`, to say
   which languages a drawing needs installed.
+- **Draw a whole Markdown file with `drawMarkdown`**, or
+  `napkin-sketch draw notes.md`; give it `page: <width>` front matter for text
+  that wraps, and read each diagnostic's `line`, which is the file's.
 
 ## See also
 
 - [Drawing with napkin script](../drawing/README.md#text): `text ...
   markdown`, `textconfig` and `accent`.
-- [Using napkin-sketch from code](../node/README.md): the package's entries.
+- [Using napkin-sketch from code](../node/README.md): the package's entries,
+  and `drawFile('notes.md')`.
+- [The command line](../cli/README.md): `draw` and `check` on a Markdown file,
+  and `--markdown`.
 - [The drawing engines](../engines/README.md): the type engine, Text
   Configurations and the layout these readers feed.
 - [`src/markdown/`](../../../src/markdown/): the entry, marked's lexer and

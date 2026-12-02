@@ -149,6 +149,7 @@ export const COMMAND_IDS = [
   'type-vertical',
   'type-area-options',
   'type-markdown',
+  'embed-markdown',
   'type-accents',
   'type-accents-apply',
   'type-accents-remove',
@@ -450,6 +451,8 @@ export const MENU_PREDICATES = [
   'typeMarkdown',
   /** No paragraph the Type menu acts on has a Clean Language Accent: Remove Accents. */
   'noAccents',
+  /** No text the Type menu acts on is linked to a Markdown file: Embed Markdown. */
+  'noLinkedMarkdown',
 ] as const;
 
 /** A question a menu row can ask. */
@@ -467,6 +470,7 @@ export const MENU_PREDICATE_REASONS: Partial<Record<MenuPredicate, string>> = {
   noOrientableText: 'Select a text that does not run along a path.',
   noText: 'Select a text.',
   noAccents: 'Select a text with code colored by Clean Language Accents.',
+  noLinkedMarkdown: 'Select a text linked to a Markdown file: one imported as Linked.',
 };
 
 /** The host's answers. A question left out is answered no. */

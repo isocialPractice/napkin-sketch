@@ -359,7 +359,7 @@ test('the spec: a drop-down of the types the menus take, "Not in a menu" first, 
       'Composition: Composition:edit:mixed Composition:Subtract:element Composition:edit:selection',
       'Draw: Draw:Add:vector Draw:Modify:element Draw:Combine:element Draw:Subtract:vector Draw:Add:mark Draw:Modify:vector Draw:Subtract:mark',
       'Effect: Effect:Add:effect Effect:Modify:effect',
-      'Type: Type:Modify:type Type:Convert:type',
+      'Type: Type:Modify:type Type:Convert:type Type:Convert:link',
       'API: API:automate:mixed',
     ],
   );

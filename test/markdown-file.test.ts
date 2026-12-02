@@ -4,8 +4,9 @@
  * none, a rule with no closing fence, `...`, quotes, units, a comma, an
  * unknown key, a bad value, a YAML list, a byte order mark, CRLF - the three
  * layouts and their fit, the file's own line numbers on every diagnostic, the
- * body drawn exactly as typed, a fixed page's overflow, and the picture's file
- * drawn to SVG with its heading rule and code panel.
+ * body drawn exactly as typed, a fixed page's overflow, the picture's file
+ * drawn to SVG with its heading rule and code panel, the marks the app
+ * imports, and the script Generate Script writes.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { drawMarkdown, markdownScript, readMarkdownFile } from '../src/markdown/index.js';
+import { markdownImportMarks } from '../src/core/script/markdown-file.js';
+import { markdownFileScript } from '../src/core/script/generate.js';
 import { evaluate } from '../src/core/script/index.js';
 import { strokeBounds } from '../src/core/bounds.js';
 import { HEADLESS_MEASURE, type TypeMeasure } from '../src/core/type/measure.js';
@@ -215,4 +218,47 @@ test('the fit measures with the measure given', () => {
   const twice = markdownScript('Widgets and Gadgets', { measure: wide });
   assert.ok(twice.page.width - 80 > 1.9 * (built.page.width - 80), `${twice.page.width} against ${built.page.width}`);
   assert.equal(twice.page.height, built.page.height);
+});
+
+test("an import is the marks the file's page holds, where it holds them, for a new layer named after the file", () => {
+  // Raw Data, a fixed page with a background: the paper's rectangle at the top-left, then the area text at the margin.
+  const raw = markdownImportMarks(NOTES, { fileName: 'notes.md', mode: 'raw' });
+  assert.equal(raw.layerName, 'notes.md');
+  assert.deepEqual(raw.page, { width: 480, height: 320 });
+  assert.deepEqual(raw.diagnostics, []);
+  assert.deepEqual(raw.marks.map((mark) => mark.tool === 'text' ? 'text' : 'rect'), ['rect', 'text'], 'the paper under the text');
+  const [paper, text] = raw.marks;
+  assert.deepEqual([paper.fill, paper.noStroke], ['#ffffff', true]);
+  const box = strokeBounds(paper)!;
+  assert.deepEqual([box.minX, box.minY, box.maxX, box.maxY], [0, 0, 480, 320], 'the page\'s size at its top-left');
+  assert.deepEqual([text.text, text.points[0].x, text.points[0].y, text.fontSize, text.typeset?.flow, text.typeset?.kind], [NOTES_BODY, 40, 40, 16, 'markdown', 'area']);
+  assert.equal(text.link, undefined, 'a copy of its own');
+  assert.ok(raw.marks.every((mark) => mark.layer === undefined), 'on no layer yet');
+  assert.equal(drawn(markdownScript(NOTES).script).text.typeset?.frame?.anchors[1].p.x, text.typeset?.frame?.anchors[1].p.x, 'the frame a drawn page gives it');
+
+  // Linked: the same marks, the text carrying its file and the body its copy.
+  const linked = markdownImportMarks(NOTES, { fileName: 'notes.md', mode: 'linked', href: 'notes.md' });
+  const followed = linked.marks.find((mark) => mark.tool === 'text')!;
+  assert.deepEqual([followed.link, followed.text], [{ href: 'notes.md', kind: 'markdown' }, NOTES_BODY]);
+  assert.throws(() => markdownImportMarks(NOTES, { fileName: 'notes.md', mode: 'linked' }), /needs the href/);
+
+  // No front matter: point type at the margin, no paper; size and font from the front matter set the text's own.
+  const loose = markdownImportMarks('## Acme Corp\n\n- Widgets up', { fileName: 'brief.markdown', mode: 'raw' });
+  assert.equal(loose.layerName, 'brief.markdown');
+  assert.deepEqual(loose.marks.map((mark) => [mark.tool, mark.typeset?.kind ?? null]), [['text', 'point']]);
+  const styled = markdownImportMarks('---\npage: 300\nsize: 20\nfont: Georgia\nmargin: 10\nbackground: none\n---\nWidgets', { fileName: 'notes.md', mode: 'raw' });
+  const set = styled.marks[0];
+  assert.deepEqual([styled.marks.length, set.fontSize, set.fontFamily, set.points[0].x, set.typeset?.kind], [1, 20, 'Georgia', 10, 'area'], 'a transparent page takes no rectangle');
+  assert.equal(styled.page.width, 300);
+  const warned = markdownImportMarks('---\ncolour: red\n---\nWidgets', { fileName: 'notes.md', mode: 'raw' });
+  assert.deepEqual(warned.diagnostics.map((d) => [d.line, d.code]), [[2, 'front-matter-key']]);
+});
+
+test('Generate Script from a Markdown file writes the script it becomes, its front matter\'s problems as notes', () => {
+  const generated = markdownFileScript('---\ncolour: red\npage: 300 200\n---\n## Acme Corp', 'notes.md', 'notes');
+  assert.equal(generated.source, 'notes.md');
+  assert.match(generated.text, /^# Written by napkin-sketch from notes\.md\.\n# notes\.md line 2: `colour` is not a front matter key\..*\nnapkin 1\npage 300 200\n/);
+  assert.equal(generated.notes.length, 1);
+  assert.deepEqual(generated.stats, { instructions: 3, marks: 1, layers: 1, pages: 1 });
+  assert.equal(evaluate(generated.text).ok, true);
 });

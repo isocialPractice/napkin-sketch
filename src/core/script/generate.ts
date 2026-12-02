@@ -8,7 +8,9 @@
  * picture is not traced - the app has no tracer, and a script that claimed to
  * redraw a photograph would be the kind of generated code people are right to
  * distrust - so a PNG, JPEG, GIF or WebP becomes a page its own size with the
- * file placed on it: linked by its name, or with its data in the script.
+ * file placed on it: linked by its name, or with its data in the script. A
+ * Markdown file becomes the script the command line draws it by: its front
+ * matter's page and one Markdown Flow text.
  *
  * Every script starts with a comment saying where it came from, and the
  * writer's notes as comments after it, so a saved script carries both. Pure
@@ -20,6 +22,7 @@ import { DEFAULT_BACKGROUND, SKETCHBOOK_VERSION, type Sketch } from '../types.js
 import { formatScript } from './format.js';
 import { SCRIPT_VERSION, type DocumentInstruction } from './instructions.js';
 import { historyScript, type HistoryScriptOptions, type HistoryScriptStep } from './history-script.js';
+import { markdownScript, type MarkdownFileOptions } from './markdown-file.js';
 import { imageSize } from './media.js';
 import { bookToInstructions, scriptComments, sketchToInstructions, type WriteOptions, type WriteStats, type WrittenScript } from './writer.js';
 
@@ -117,6 +120,19 @@ export function rasterScript(file: RasterFile, options: { embed: boolean }): Gen
   }
   const written: WrittenScript = { script, notes, stats: { instructions: script.length, marks: 1, layers: 1, pages: 1 } };
   return generated(written, file.fileName, file.name);
+}
+
+/**
+ * A Markdown file as the script it becomes (core/script/markdown-file.ts):
+ * its front matter's page, its paper and one Markdown Flow text. What the
+ * front matter could not use is a note, at the file's line.
+ */
+export function markdownFileScript(text: string, fileName: string, name: string, options: MarkdownFileOptions = {}): GeneratedScript {
+  const made = markdownScript(text, options);
+  const notes = made.diagnostics.map((d) => `${fileName} line ${d.line}: ${d.message}`);
+  const comments = scriptComments({ script: [], notes, stats: { instructions: 0, marks: 0, layers: 0, pages: 0 } }, [header(fileName)]);
+  const instructions = made.script.split('\n').filter((line) => line.trim() !== '').length;
+  return { source: fileName, name, text: comments + made.script, stats: { instructions, marks: 1, layers: 1, pages: 1 }, notes };
 }
 
 /** How big a script is, as the dialog says it: `12 instructions, 9 marks, 3 layers`, and the pages when there are several. */

@@ -187,6 +187,8 @@ export type ImportFileResult =
   | { ok: true; kind: 'svg'; name: string; fileName: string; text: string }
   | { ok: true; kind: 'raster'; name: string; fileName: string; dataUrl: string }
   | { ok: true; kind: 'pdf'; name: string; fileName: string; pages: ImportedPdfPage[] }
+  /** A Markdown file: its text, and its full path, which a linked import keeps (core/link.ts `linkHrefFor`). */
+  | { ok: true; kind: 'markdown'; name: string; fileName: string; text: string; path: string }
   | { ok: false; error?: string; cancelled?: boolean };
 
 /** Result of a multi-page export operation. */

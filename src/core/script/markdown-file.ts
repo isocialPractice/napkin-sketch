@@ -26,6 +26,10 @@
  * line, since the whole body is one text. The text renders as Markdown only
  * once a lexer is registered, which `napkin-sketch/markdown`, the app and the
  * command line do.
+ *
+ * {@link markdownImportMarks} gives the same page as the marks the app
+ * imports onto a layer of their own: the paper as a rectangle, and the text,
+ * linked to its file or a copy of its own.
  */
 
 import { strokeBounds } from '../bounds.js';
@@ -37,6 +41,7 @@ import { drawSvg, type DrawSvgOptions, type DrawSvgResult } from './draw.js';
 import { evaluate } from './evaluate.js';
 import { formatScript } from './format.js';
 import { SCRIPT_VERSION, type Diagnostic, type DiagnosticCode, type Instruction } from './instructions.js';
+import { createId, type Stroke } from '../types.js';
 import { isColor, readLengthLiteral } from './values.js';
 
 /** How a Markdown file is read: defaults for what its front matter leaves out, and what the fit measures with. */
@@ -222,21 +227,30 @@ function reach(script: Instruction[], measure: TypeMeasure, margin: number): { r
   return { right: bounds?.maxX ?? margin, bottom: bounds?.maxY ?? margin };
 }
 
+/** A Markdown file laid out: the file read, the page, the margin the text is at, the box it wraps in, and what was said. */
+interface LaidOut {
+  file: MarkdownFile;
+  page: { width: number; height: number };
+  margin: number;
+  box: number | null;
+  diagnostics: Diagnostic[];
+}
+
 /**
- * A Markdown file as a napkin script, its page laid out as its front matter
- * says: a fixed page, a width with the height fitted, or a page fitted both
- * ways around point type. A margin that leaves no room across a fixed width
- * is said, and the default margin used, or none when that leaves none either.
- * Text that runs past a fixed page's bottom is said with `markdown-overflow`.
+ * A Markdown file laid out as its front matter says: a fixed page, a width
+ * with the height fitted, or a page fitted both ways around point type. A
+ * margin that leaves no room across a fixed width is said, and the default
+ * margin used, or none when that leaves none either. Text that runs past a
+ * fixed page's bottom is said with `markdown-overflow`.
  */
-export function markdownScript(source: string, options: MarkdownFileOptions = {}): MarkdownScript {
+function layOut(source: string, options: MarkdownFileOptions): LaidOut {
   const file = readMarkdownFile(source, options);
   const diagnostics = [...file.diagnostics];
   const measure = options.measure ?? HEADLESS_MEASURE;
   const pageLine = frontMatterLine(source, 'page');
   let margin = file.margin;
   let page: { width: number; height: number };
-  let script: Instruction[];
+  let box: number | null = null;
   if (file.page) {
     const width = file.page.width;
     if (width - 2 * margin < 1) {
@@ -246,12 +260,11 @@ export function markdownScript(source: string, options: MarkdownFileOptions = {}
       );
       margin = fallback;
     }
-    const box = Math.max(1, width - 2 * margin);
+    box = Math.max(1, width - 2 * margin);
     const height = file.page.height ?? Math.max(1, Math.ceil(reach(instructions(file, { width, height: 1 }, margin, box), measure, margin).bottom + margin));
     page = { width, height };
-    script = instructions(file, page, margin, box);
     if (file.page.height !== null) {
-      const bottom = reach(script, measure, margin).bottom;
+      const bottom = reach(instructions(file, page, margin, box), measure, margin).bottom;
       if (bottom > height + 0.5) {
         diagnostics.push(
           at(
@@ -266,9 +279,69 @@ export function markdownScript(source: string, options: MarkdownFileOptions = {}
     // Point type: the page fits the text, its margin on every side.
     const fit = reach(instructions(file, { width: 1, height: 1 }, margin, null), measure, margin);
     page = { width: Math.max(1, Math.ceil(fit.right + margin)), height: Math.max(1, Math.ceil(fit.bottom + margin)) };
-    script = instructions(file, page, margin, null);
   }
-  return { script: formatScript(script), diagnostics, page, bodyLine: file.bodyLine };
+  return { file, page, margin, box, diagnostics };
+}
+
+/**
+ * A Markdown file as a napkin script: its page as {@link layOut} lays it
+ * out, its paper, its font and its one Markdown Flow text, at the margin.
+ */
+export function markdownScript(source: string, options: MarkdownFileOptions = {}): MarkdownScript {
+  const { file, page, margin, box, diagnostics } = layOut(source, options);
+  return { script: formatScript(instructions(file, page, margin, box)), diagnostics, page, bodyLine: file.bodyLine };
+}
+
+/** How a Markdown file comes into the app: following the file, or as a copy of its own. */
+export type MarkdownImportMode = 'linked' | 'raw';
+
+/** How {@link markdownImportMarks} reads a file, and what it is called. */
+export interface MarkdownImportOptions extends MarkdownFileOptions {
+  /** The file's name, which the new layer takes: `notes.md`. */
+  fileName: string;
+  mode: MarkdownImportMode;
+  /** Where the file is, as a linked text keeps it (core/link.ts `linkHrefFor`); `linked` needs it. */
+  href?: string;
+}
+
+/** A Markdown file as marks for a new layer, as the app imports it. */
+export interface MarkdownImport {
+  /** The new layer's name: the file's. */
+  layerName: string;
+  /** Bottom first: the paper's rectangle when the front matter gives a background, then the text. On no layer yet. */
+  marks: Stroke[];
+  /** The page the file draws, which the rectangle is the size of. The app's own page is not resized to it. */
+  page: { width: number; height: number };
+  /** What the front matter could not use, at the file's lines. */
+  diagnostics: Diagnostic[];
+}
+
+/**
+ * A Markdown file as the marks its drawn page holds, where that page holds
+ * them, for a new layer named after the file: a rectangle the page's size at
+ * its top-left, filled with the front matter's background, when it gives one
+ * that is not `none`; then the text at the margin, in area type when the
+ * front matter gives a width and point type when not, in its size and font.
+ * The text holds the body, the front matter applied and gone from it. Linked,
+ * it carries `link` to the file, the body its last copy; raw, it is a
+ * Markdown Flow text of its own. The fit measures with `measure`, the app's.
+ */
+export function markdownImportMarks(source: string, options: MarkdownImportOptions): MarkdownImport {
+  const { file, page, margin, box, diagnostics } = layOut(source, options);
+  const script: Instruction[] = [{ verb: 'napkin', version: SCRIPT_VERSION }, { verb: 'page', width: page.width, height: page.height }];
+  if (file.background !== null && file.background !== 'none') {
+    script.push({ verb: 'fill', fill: file.background }, { verb: 'stroke', on: false }, { verb: 'rect', x: 0, y: 0, width: page.width, height: page.height });
+  }
+  if (file.font !== null) script.push({ verb: 'font', family: file.font });
+  script.push({ verb: 'text', text: file.body, x: margin, y: margin, size: file.size, ...(box !== null ? { box } : {}), markdown: true });
+  // A script's ids are the same on every run; marks joining a book take ids of their own.
+  const marks = evaluate(script, { timestamp: '1970-01-01T00:00:00.000Z' }).book.sketches[0].strokes.map(({ layer: _layer, ...mark }) => ({ ...mark, id: createId(mark.tool === 'text' ? 'tx' : 'st') }) as Stroke);
+  if (options.mode === 'linked') {
+    if (options.href === undefined || options.href.trim() === '') throw new Error('markdownImportMarks: a linked import needs the href of its file');
+    const text = marks.find((mark) => mark.tool === 'text');
+    if (text) text.link = { href: options.href, kind: 'markdown' };
+  }
+  return { layerName: options.fileName, marks, page, diagnostics };
 }
 
 /** The line a front matter key is on in the file, the last time it is given; null when it is not. */

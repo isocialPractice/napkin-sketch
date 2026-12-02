@@ -19,7 +19,8 @@
     { "id": "Add:effect", "main": "Effect" },
     { "id": "Modify:effect", "main": "Effect" },
     { "id": "Modify:type", "main": "Type" },
-    { "id": "Convert:type", "main": "Type" }
+    { "id": "Convert:type", "main": "Type" },
+    { "id": "Convert:link", "main": "Type" }
   ],
   "menus": [
     { "id": "file", "label": "File", "type": "App", "accepts": [] },
@@ -52,7 +53,7 @@
       "id": "type",
       "label": "Type",
       "type": "Type",
-      "accepts": ["Modify:type", "Convert:type"],
+      "accepts": ["Modify:type", "Convert:type", "Convert:link"],
       "help": { "label": "Type", "page": "guide/type", "order": 7 }
     },
     {
@@ -97,7 +98,8 @@
         { "type": "Subtract:element", "group": 2 },
         { "type": "edit:selection", "group": 3 },
         { "type": "Combine:element", "group": 4 },
-        { "type": "Modify:effect", "group": 5 }
+        { "type": "Modify:effect", "group": 5 },
+        { "type": "Convert:link", "group": 6 }
       ]
     },
     { "id": "export-button", "label": "Export", "type": "App", "top": false, "panel": "export", "from": "export" },
@@ -317,6 +319,14 @@
       "checked": "typeMarkdown",
       "disabledWhen": "noText",
       "summary": "The selected text is typed as Markdown and shown as it renders; off, it keeps the rendered text"
+    },
+    {
+      "id": "embed-markdown",
+      "label": "Embed Markdown",
+      "type": "Type:Convert:link",
+      "group": 4,
+      "disabledWhen": "noLinkedMarkdown",
+      "summary": "The selected linked text stops following its Markdown file and keeps its copy, a Markdown text of its own"
     },
     { "id": "type-accents", "label": "Clean Language Accents", "type": "Type:Modify:type", "group": 4 },
     {

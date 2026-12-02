@@ -201,7 +201,8 @@ function normalizeStroke(raw: unknown): Stroke | null {
     image: isImage ? (r.image as string) : undefined,
     imageWidth: isImage && typeof r.imageWidth === 'number' ? r.imageWidth : undefined,
     imageHeight: isImage && typeof r.imageHeight === 'number' ? r.imageHeight : undefined,
-    link: isImage ? normalizeLink(r.link) : undefined,
+    // A linked file on a picture; on a Markdown Flow text, the Markdown file it follows.
+    link: isImage ? normalizeLink(r.link) : isText && isMarkdownTypeset(r.typeset) ? markdownLink(r.link) : undefined,
     ...(effects ? { effects } : {}),
   };
   // A text mark's type beyond its base, made sound for its text and in step with its first character.
@@ -234,7 +235,18 @@ function normalizePencil(raw: unknown): PencilChoice {
   return grade ? { medium: grade.medium, grade: grade.grade } : { ...DEFAULT_PENCIL };
 }
 
-const LINK_KINDS: readonly LinkKind[] = ['svg', 'png', 'jpeg', 'gif', 'pdf', 'unknown'];
+const LINK_KINDS: readonly LinkKind[] = ['svg', 'png', 'jpeg', 'gif', 'pdf', 'markdown', 'unknown'];
+
+/** Whether a text's raw typeset says Markdown Flow. */
+function isMarkdownTypeset(raw: unknown): boolean {
+  return !!raw && typeof raw === 'object' && (raw as Record<string, unknown>).flow === 'markdown';
+}
+
+/** A Markdown Flow text's link: a usable `href`, of kind `markdown`; anything else is dropped, leaving the text its copy. */
+function markdownLink(raw: unknown): Stroke['link'] {
+  const link = normalizeLink(raw);
+  return link && link.kind === 'markdown' ? link : undefined;
+}
 
 /**
  * Reads a linked file's reference. A link without a usable `href` is dropped,

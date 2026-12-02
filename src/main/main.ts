@@ -9,7 +9,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nati
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import {
   ANIMATION_FORM_FILE,
   ANIMATION_OUTPUT_DIR,
@@ -650,12 +650,17 @@ const RASTER_TYPES: Readonly<Record<string, string>> = {
   '.webp': 'image/webp',
 };
 
-/** Reads an importable SVG/PDF/PNG/JPEG/GIF/WebP file from a known path. */
+/** Reads an importable SVG/PDF/PNG/JPEG/GIF/WebP or Markdown file from a known path. */
 async function readImportable(filePath: string): Promise<ImportFileResult> {
   const fileName = basename(filePath);
   const name = basename(filePath, extname(filePath));
   const ext = extname(filePath).toLowerCase();
   try {
+    if (ext === '.md' || ext === '.markdown') {
+      // The renderer asks Linked or Raw Data; a linked text keeps where the file is.
+      const text = await readFile(filePath, 'utf-8');
+      return { ok: true, kind: 'markdown', name, fileName, text, path: resolve(filePath) };
+    }
     if (ext === '.svg') {
       const text = await readFile(filePath, 'utf-8');
       return { ok: true, kind: 'svg', name, fileName, text };
@@ -1395,10 +1400,11 @@ function registerIpc(): void {
     const picked = await dialog.showOpenDialog(mainWindow, {
       title: 'Import file',
       filters: [
-        { name: 'Importable Files', extensions: ['svg', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp'] },
+        { name: 'Importable Files', extensions: ['svg', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'md', 'markdown'] },
         { name: 'SVG Vector', extensions: ['svg'] },
         { name: 'PDF Document', extensions: ['pdf'] },
         { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] },
+        { name: 'Markdown', extensions: ['md', 'markdown'] },
       ],
       properties: ['openFile'],
     });

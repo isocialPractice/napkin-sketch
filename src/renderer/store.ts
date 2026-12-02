@@ -1539,6 +1539,43 @@ export class Store {
   }
 
   /**
+   * A layer of its own for marks that arrive together - a Markdown file's
+   * paper and text: named `name`, right above the active layer and in its
+   * group, made active, and holding `marks` in order. One undo step. Returns
+   * the marks as placed, which the caller makes the selection.
+   */
+  addLayerWithMarks(name: string, marks: readonly Stroke[]): Stroke[] {
+    this.pushHistory();
+    const layer = createLayer(name);
+    layer.parent = this.activeLayer.parent;
+    const index = this.sketch.layers.findIndex((l) => l.id === this.activeLayer.id);
+    this.sketch.layers.splice(index + 1, 0, layer);
+    this.activeLayerId = layer.id;
+    const placed = marks.map((mark) => ({ ...structuredClone(mark), layer: layer.id }));
+    this.adoptConfigs(placed);
+    this.sketch.strokes.push(...placed);
+    this.touch();
+    return placed;
+  }
+
+  /**
+   * Sets or drops the link of each mark named - a Markdown Flow text's to its
+   * file - one undo step unless `history` is false, when it joins the step
+   * before it. Returns how many changed.
+   */
+  setLinks(entries: ReadonlyArray<{ id: string; link: Stroke['link'] | undefined }>, history = true): number {
+    const reached = entries.flatMap(({ id, link }) => {
+      const stroke = this.sketch.strokes.find((s) => s.id === id);
+      return stroke && JSON.stringify(stroke.link) !== JSON.stringify(link) ? [{ stroke, link }] : [];
+    });
+    if (reached.length === 0) return 0;
+    if (history) this.pushHistory();
+    for (const { stroke, link } of reached) applyPatch(stroke, { link });
+    this.touch();
+    return reached.length;
+  }
+
+  /**
    * Rebuilds copied layers in the stack rather than flattening them: a group
    * comes back a group, with everything that nested inside it still nested,
    * and each layer keeps its own opacity, visibility, and lock.

@@ -200,6 +200,8 @@ test("a context menu shows each row's label, shortcut and state, and a click run
     'Last Effect… [Ctrl+Alt+Shift+E]',
     'Expand Appearance []',
     'Clear Appearance []',
+    '---',
+    'Embed Markdown []',
   ]);
   items[2].action!();
   items[9].action!();

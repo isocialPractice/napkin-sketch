@@ -10,6 +10,10 @@
  * not know links shows in its place. An output that has to draw the file asks
  * the host for it through a {@link LinkResolver}: a script names a file, and
  * only the host reads it.
+ *
+ * A Markdown Flow text can be linked too, to a Markdown file it follows: it
+ * holds the file's body as its last copy, and the host reads the file again
+ * for a newer one ({@link isMarkdownLink}).
  */
 
 import type { LinkKind, Stroke } from './types.js';
@@ -20,7 +24,7 @@ import type { LinkKind, Stroke } from './types.js';
  */
 export type LinkResolver = (href: string) => { bytes: Uint8Array; mediaType: string } | null;
 
-const KINDS: Readonly<Record<string, LinkKind>> = { svg: 'svg', png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', pdf: 'pdf' };
+const KINDS: Readonly<Record<string, LinkKind>> = { svg: 'svg', png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', pdf: 'pdf', md: 'markdown', markdown: 'markdown' };
 
 const MEDIA_TYPES: Readonly<Record<LinkKind, string>> = {
   svg: 'image/svg+xml',
@@ -28,6 +32,7 @@ const MEDIA_TYPES: Readonly<Record<LinkKind, string>> = {
   jpeg: 'image/jpeg',
   gif: 'image/gif',
   pdf: 'application/pdf',
+  markdown: 'text/markdown',
   unknown: 'application/octet-stream',
 };
 
@@ -61,6 +66,29 @@ export function linkName(href: string): string {
 /** True when a stroke is a linked file: an image item that stands for a file. */
 export function isLinkStroke(stroke: Stroke): boolean {
   return stroke.tool === 'image' && typeof stroke.image === 'string' && typeof stroke.link?.href === 'string';
+}
+
+/** True when a stroke is a Markdown Flow text linked to a Markdown file, which it follows. */
+export function isMarkdownLink(stroke: Stroke): boolean {
+  return stroke.tool === 'text' && stroke.typeset?.flow === 'markdown' && stroke.link?.kind === 'markdown' && typeof stroke.link.href === 'string';
+}
+
+/**
+ * The href a link to a file picked by its full path is kept as: its path from
+ * the folder the book is saved in, with forward slashes, when the book is
+ * saved and the file is inside that folder - a link a host resolves there, as
+ * {@link safeLinkPath} allows; else the file's full path, with forward
+ * slashes, which no host follows for a book it did not pick the file for.
+ */
+export function linkHrefFor(file: string, book: string | null): string {
+  const path = file.replace(/\\/g, '/');
+  if (book === null) return path;
+  const folder = book.replace(/\\/g, '/').replace(/\/[^/]*$/, '');
+  // A drive letter is a Windows path, whose names match in any case.
+  const fold = (text: string): string => (/^[a-z]:\//i.test(text) ? text.toLowerCase() : text);
+  if (!fold(path).startsWith(`${fold(folder)}/`)) return path;
+  const relative = path.slice(folder.length + 1);
+  return safeLinkPath(relative) === relative ? relative : path;
 }
 
 /**

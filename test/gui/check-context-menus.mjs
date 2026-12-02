@@ -168,7 +168,7 @@ try {
   c.eq(
     'the canvas menu, with nothing selected',
     (await page.evalIn(ROWS('context-menu')))?.join(' | '),
-    'Cut [Ctrl+X] (disabled) | Copy [Ctrl+C] (disabled) | Paste [Ctrl+V] | Paste in Place [Ctrl+Shift+V] | Duplicate [Ctrl+D] (disabled) | --- | Delete [Delete] (disabled) | --- | Select All [Ctrl+A] | Deselect All [Ctrl+Shift+A] (disabled) | --- | Wipe Stacks (disabled) > | --- | Apply Last Effect [Ctrl+Shift+E] (disabled) | Last Effect… [Ctrl+Alt+Shift+E] (disabled) | Expand Appearance (disabled) | Clear Appearance (disabled)',
+    'Cut [Ctrl+X] (disabled) | Copy [Ctrl+C] (disabled) | Paste [Ctrl+V] | Paste in Place [Ctrl+Shift+V] | Duplicate [Ctrl+D] (disabled) | --- | Delete [Delete] (disabled) | --- | Select All [Ctrl+A] | Deselect All [Ctrl+Shift+A] (disabled) | --- | Wipe Stacks (disabled) > | --- | Apply Last Effect [Ctrl+Shift+E] (disabled) | Last Effect… [Ctrl+Alt+Shift+E] (disabled) | Expand Appearance (disabled) | Clear Appearance (disabled) | --- | Embed Markdown (disabled)',
   );
   await escape(page);
   c.eq('Escape closes it', await page.evalIn(ROWS('context-menu')), null);
@@ -179,7 +179,7 @@ try {
   c.eq(
     'the canvas menu, with everything selected',
     (await page.evalIn(ROWS('context-menu')))?.join(' | '),
-    'Cut [Ctrl+X] | Copy [Ctrl+C] | Paste [Ctrl+V] | Paste in Place [Ctrl+Shift+V] | Duplicate [Ctrl+D] | --- | Delete [Delete] | --- | Select All [Ctrl+A] | Deselect All [Ctrl+Shift+A] | --- | Wipe Stacks (disabled) > | --- | Apply Last Effect [Ctrl+Shift+E] (disabled) | Last Effect… [Ctrl+Alt+Shift+E] (disabled) | Expand Appearance (disabled) | Clear Appearance (disabled)',
+    'Cut [Ctrl+X] | Copy [Ctrl+C] | Paste [Ctrl+V] | Paste in Place [Ctrl+Shift+V] | Duplicate [Ctrl+D] | --- | Delete [Delete] | --- | Select All [Ctrl+A] | Deselect All [Ctrl+Shift+A] | --- | Wipe Stacks (disabled) > | --- | Apply Last Effect [Ctrl+Shift+E] (disabled) | Last Effect… [Ctrl+Alt+Shift+E] (disabled) | Expand Appearance (disabled) | Clear Appearance (disabled) | --- | Embed Markdown (disabled)',
   );
   await escape(page);
 

@@ -166,7 +166,7 @@ import {
 import { PopupManager, type PopupState } from './popup.js';
 import { importedToSketch, pdfPagesToSketches, withNewIds } from '../core/imported-sketch.js';
 import { basename } from '../core/paths.js';
-import { rasterScript, scriptFromHistory, scriptFromPages, type GeneratedScript } from '../core/script/generate.js';
+import { markdownFileScript, rasterScript, scriptFromHistory, scriptFromPages, type GeneratedScript } from '../core/script/generate.js';
 import { inkBox } from '../core/script/render.js';
 import { ScriptDialog } from './script-dialog.js';
 import { AppearancePanel, fillBlendSelect, type AppearancePaint, type AppearanceView } from './appearance-panel.js';
@@ -210,6 +210,8 @@ import { Surface, strokeBounds, type LiveStroke, type Overlay, type WarpOverlay,
 import type { SvgExportOptions } from '../core/sketch-svg.js';
 import { layoutForEditing, layoutType } from '../core/type/layout.js';
 import { MARKDOWN_CONFIG_NAMES, markdownConfig, markdownShown, withMarkdownConfigs, withoutMarkdownReveal } from '../core/type/markdown-flow.js';
+import { isLinkStroke, isMarkdownLink, linkHrefFor, linkKind, linkName } from '../core/link.js';
+import { markdownImportMarks, type MarkdownImport, type MarkdownImportMode } from '../core/script/markdown-file.js';
 import { ACCENT_LANGUAGES, applyAccent, hasAccent, setAccentOptions, type AccentLanguage } from '../core/type/accents.js';
 // Markdown Flow text is read with marked's lexer, and code with highlight.js: the core holds neither of its own.
 import { readers as markdownReaders } from '../markdown/core.js';
@@ -7288,6 +7290,12 @@ class App {
 
   /** Starts editing a text mark, the caret at the index nearest `at` (or at the end). */
   private beginTypeEditing(mark: Stroke, at: Point | null): void {
+    if (isMarkdownLink(mark)) {
+      // A linked text is its file's: it is typed there, or embedded first.
+      this.store.setSelection([mark.id]);
+      this.toast(`${linkName(mark.link!.href)} is linked: edit it in that file, and the text follows it. Type > Embed Markdown makes it a copy of its own to edit here.`);
+      return;
+    }
     this.store.setSelection([mark.id]);
     this.typeEditPage = this.store.sketch.id;
     this.typeEditor.begin(mark, at);
@@ -8006,9 +8014,36 @@ class App {
       const next = shown ? { ...shown.stroke, typeset: structuredClone(shown.stroke.typeset) } : withTypeset(stroke, plain);
       return [{ id, next }];
     });
-    if (entries.length > 0) this.recordAs('type-markdown', () => this.store.setTypesets(entries, true));
+    // A text that is no longer Markdown Flow follows no Markdown file.
+    const unlinked = on ? [] : entries.map(({ id }) => ({ id, link: undefined }));
+    if (entries.length > 0) {
+      this.recordAs('type-markdown', () => {
+        this.store.setTypesets(entries, true);
+        this.store.setLinks(unlinked, false);
+      });
+    }
+    this.renderTypePanel();
+    this.renderLayers();
+    this.publishMenuState();
+  }
+
+  /**
+   * Type > Embed Markdown: each linked Markdown text the Type menu acts on
+   * stops following its file, and keeps the copy it has as a Markdown text of
+   * its own, Raw Data. One undo step.
+   */
+  private embedMarkdown(): void {
+    const linked = this.typePanelTargets().targets.map((t) => t.stroke).filter(isMarkdownLink);
+    if (linked.length === 0) {
+      this.toast('Select a text linked to a Markdown file to embed.');
+      return;
+    }
+    const names = [...new Set(linked.map((stroke) => linkName(stroke.link!.href)))];
+    this.recordAs('embed-markdown', () => this.store.setLinks(linked.map((stroke) => ({ id: stroke.id, link: undefined }))));
+    this.renderLayers();
     this.renderTypePanel();
     this.publishMenuState();
+    this.toast(`Embedded ${names.join(', ')}: ${linked.length === 1 ? 'the text is a Markdown text' : 'the texts are Markdown texts'} of ${linked.length === 1 ? 'its' : 'their'} own now.`);
   }
 
   /** Asks before Markdown Flow goes off: true to go ahead. */
@@ -10967,6 +11002,10 @@ class App {
 
   /** Applies one read import result to the current book (menu and CLI import). */
   private async applyImportResult(result: ImportFileSuccess): Promise<void> {
+    if (result.kind === 'markdown') {
+      await this.importMarkdown(result);
+      return;
+    }
     if (result.kind === 'svg') {
       try {
         // Fully unnamed documents arrive as one layer named after the file.
@@ -11027,6 +11066,98 @@ class App {
   }
 
   /**
+   * In a launch import, the one answer every Markdown file in it takes,
+   * asked of the first: undefined until then, null when it was Cancel. Null
+   * outside a launch import, where each file asks.
+   */
+  private launchMarkdown: { mode?: MarkdownImportMode | null; files: number } | null = null;
+
+  /** How a Markdown file comes in: asked, or a launch import's one answer. Null for Cancel. */
+  private async markdownModeFor(fileName: string): Promise<MarkdownImportMode | null> {
+    const launch = this.launchMarkdown;
+    if (!launch) return this.askMarkdownImport(fileName, 0);
+    if (launch.mode === undefined) launch.mode = await this.askMarkdownImport(fileName, launch.files - 1);
+    return launch.mode;
+  }
+
+  /**
+   * Asks how a Markdown file comes in - Linked, which follows the file, or
+   * Raw Data, a copy edited here - with `more` other Markdown files the same
+   * answer covers. Linked is the default, Enter takes it, and Escape is
+   * Cancel: null.
+   */
+  private askMarkdownImport(fileName: string, more: number): Promise<MarkdownImportMode | null> {
+    const dialog = el('markdown-import-dialog');
+    el('markdown-import-title').textContent = more > 0 ? `Import ${fileName} and ${more} more as` : `Import ${fileName} as`;
+    dialog.classList.remove('is-hidden');
+    return new Promise((resolve) => {
+      const linked = el('markdown-import-linked');
+      const raw = el('markdown-import-raw');
+      const cancel = el('markdown-import-cancel');
+      const onKey = (ev: KeyboardEvent): void => {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        done(null);
+      };
+      const asLinked = (): void => done('linked');
+      const asRaw = (): void => done('raw');
+      const no = (): void => done(null);
+      const done = (choice: MarkdownImportMode | null): void => {
+        dialog.classList.add('is-hidden');
+        linked.removeEventListener('click', asLinked);
+        raw.removeEventListener('click', asRaw);
+        cancel.removeEventListener('click', no);
+        dialog.removeEventListener('keydown', onKey);
+        resolve(choice);
+      };
+      linked.addEventListener('click', asLinked);
+      raw.addEventListener('click', asRaw);
+      cancel.addEventListener('click', no);
+      dialog.addEventListener('keydown', onKey);
+      linked.focus();
+    });
+  }
+
+  /** A Markdown file's marks, as its page holds them, in the canvas's measure; null, said, when they cannot be made. */
+  private markdownMarks(result: Extract<ImportFileSuccess, { kind: 'markdown' }>, mode: MarkdownImportMode): MarkdownImport | null {
+    try {
+      return markdownImportMarks(result.text, {
+        fileName: result.fileName,
+        mode,
+        ...(mode === 'linked' ? { href: linkHrefFor(result.path, this.store.filePath) } : {}),
+        measure: this.surface.typeMeasure,
+      });
+    } catch (err) {
+      this.toast(`Could not import ${result.fileName}: ${(err as Error).message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Imports a Markdown file, Linked or Raw Data as asked, onto a new layer
+   * named after it, above the active one: the paper its front matter gives,
+   * as a rectangle, and the text, where the file's page holds them. The page
+   * keeps its size, the marks arrive selected, and the import is one undo
+   * step.
+   */
+  private async importMarkdown(result: Extract<ImportFileSuccess, { kind: 'markdown' }>): Promise<void> {
+    const mode = await this.markdownModeFor(result.fileName);
+    if (mode === null) return;
+    const made = this.markdownMarks(result, mode);
+    if (!made) return;
+    if (this.typeEditor.active) this.typeEditor.end();
+    const placed = this.recordAs('import-markdown', () => this.store.addLayerWithMarks(made.layerName, made.marks));
+    this.store.setSelection(placed.map((stroke) => stroke.id));
+    this.renderLayers();
+    this.renderThumbnails();
+    this.publishMenuState();
+    const first = made.diagnostics[0];
+    const said = first ? ` Its front matter: line ${first.line}, ${first.message}${made.diagnostics.length > 1 ? ` (and ${made.diagnostics.length - 1} more)` : ''}` : '';
+    this.toast(`Imported ${result.fileName} as ${mode === 'linked' ? 'a linked text' : 'a Markdown text'} on layer "${made.layerName}".${said}`);
+  }
+
+  /**
    * Imports files handed over by the CLI (-i, --import / -m, --multiple-imports)
    * once the opening book is in place.
    *
@@ -11036,6 +11167,16 @@ class App {
    * to a new row when the next one would overrun the page width.
    */
   private async importLaunchFiles(files: string[], grid: boolean): Promise<void> {
+    // One Linked or Raw Data answer covers every Markdown file in the launch.
+    this.launchMarkdown = { files: files.filter((file) => linkKind(file) === 'markdown').length };
+    try {
+      await this.importLaunchFilesNow(files, grid);
+    } finally {
+      this.launchMarkdown = null;
+    }
+  }
+
+  private async importLaunchFilesNow(files: string[], grid: boolean): Promise<void> {
     if (!grid) {
       for (const file of files) {
         const result = await window.napkin.readImportFile(file);
@@ -11055,6 +11196,13 @@ class App {
       const result = await window.napkin.readImportFile(file);
       if (!result.ok) {
         this.toast(result.error ?? `Could not import ${file}.`);
+        continue;
+      }
+      if (result.kind === 'markdown') {
+        // A Markdown file takes its cell as a picture does: its page, on a layer of its own.
+        const mode = await this.markdownModeFor(result.fileName);
+        const made = mode === null ? null : this.markdownMarks(result, mode);
+        if (made) items.push({ name: made.layerName, width: made.page.width, height: made.page.height, layers: [{ name: made.layerName, opacity: 1, strokes: made.marks }] });
         continue;
       }
       try {
@@ -11845,6 +11993,13 @@ class App {
     // The clip groups, and the layers their clip marks are on.
     const clips = clipIndex(this.store.sketch);
     const clipLayers = new Set([...clips.byGroup.values()].map((clip) => clip.mark.layer ?? ''));
+    // Each layer's first linked mark: a Markdown text following its file, or a linked picture.
+    const linkedOn = new Map<string, Stroke>();
+    for (const stroke of this.store.sketch.strokes) {
+      if (!isMarkdownLink(stroke) && !isLinkStroke(stroke)) continue;
+      const on = layerOf(this.store.sketch, stroke).id;
+      if (!linkedOn.has(on)) linkedOn.set(on, stroke);
+    }
 
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i];
@@ -11937,6 +12092,18 @@ class App {
           ? 'Clip group: it shows only inside its clipping path'
           : 'Clipping path: it paints nothing while it clips; Release Clipping Mask shows it again';
         row.classList.add(group ? 'is-clip-group' : 'is-clip-path');
+        name.after(mark);
+      }
+      // A layer holding a linked mark carries a link badge, its file named in its tooltip.
+      const linked = linkedOn.get(layer.id);
+      if (linked?.link) {
+        const mark = document.createElement('span');
+        mark.className = 'layer-link-badge';
+        mark.textContent = 'link';
+        mark.title = isMarkdownLink(linked)
+          ? `Follows ${linkName(linked.link.href)}: edit it there. Type > Embed Markdown makes it a copy of its own`
+          : `A linked file: ${linkName(linked.link.href)}`;
+        row.classList.add('is-linked');
         name.after(mark);
       }
       // A blended layer's row carries a mark of two circles mixing, before
@@ -12341,6 +12508,7 @@ class App {
       'type-vertical': () => this.applyTypePanelChange({ kind: 'orientation', value: 'vertical' }, 'once'),
       'type-area-options': () => this.openTypeOptions('area'),
       'type-markdown': () => void this.toggleMarkdownFlow(),
+      'embed-markdown': () => this.embedMarkdown(),
       'type-accents-apply': () => void this.applyAccentFromMenu(),
       'type-accents-remove': () => this.removeAccents(),
       'type-accents-languages': () => this.openAccentLanguages(),
@@ -12529,6 +12697,7 @@ class App {
       noText: targets.length === 0,
       typeMarkdown: targets.length > 0 && targets[0].stroke.typeset?.flow === 'markdown',
       noAccents: !targets.some((t) => hasAccent(t.stroke, t.start, t.end)),
+      noLinkedMarkdown: !targets.some((t) => isMarkdownLink(t.stroke)),
     };
     for (const [points, question] of TYPE_MENU_SIZES) state[question] = size !== null && Math.abs(size / toPx(1, 'pt') - points) < 0.01;
     return state;
@@ -12696,6 +12865,9 @@ class App {
         this.scriptDialog.open({ kind, script: scriptFromPages([importedToSketch(imported, result.name)], result.fileName) });
       } else if (result.kind === 'pdf') {
         this.scriptDialog.open({ kind, script: scriptFromPages(pdfPagesToSketches(result.pages, result.name), result.fileName) });
+      } else if (result.kind === 'markdown') {
+        // The script the file becomes, as the command line draws it.
+        this.scriptDialog.open({ kind, script: markdownFileScript(result.text, result.fileName, result.name, { measure: this.surface.typeMeasure }) });
       } else {
         const picture = { name: result.name, fileName: result.fileName, dataUrl: result.dataUrl };
         this.scriptDialog.open({
@@ -14676,6 +14848,22 @@ class App {
         closeHover: this.vectorCloseHover,
         indicatorReady: this.surface.closeIndicatorReady(),
       }),
+      // File > Import of a file by its path, as the menu imports it once its file dialog answers; the
+      // Markdown dialog then asks, and markdownImportDialog says what it asks.
+      importPath: (path: string): boolean => {
+        void (async () => {
+          const result = await window.napkin.readImportFile(path);
+          if (result.ok) await this.applyImportResult(result);
+          else this.toast(result.error ?? `Could not import ${path}.`);
+        })();
+        return true;
+      },
+      markdownImportDialog: () => ({
+        open: !el('markdown-import-dialog').classList.contains('is-hidden'),
+        title: el('markdown-import-title').textContent ?? '',
+        focus: document.activeElement?.id ?? null,
+      }),
+      activeLayerId: (): string => this.store.activeLayer.id,
       // The layers of the page in view, bottom first, as the page holds them.
       layerRows: () =>
         this.store.sketch.layers.map((layer) => ({
@@ -14857,6 +15045,8 @@ class App {
           // and its code panels, rounded, in sketch units.
           shown: markdownShown(stroke, this.surface.typeMeasure)?.stroke.text ?? null,
           shades: layout.highlights.filter((h) => h.kind === 'shade').map((h) => h.color),
+          // The Markdown file a linked text follows.
+          link: stroke.link ? { ...stroke.link } : null,
           panels: layout.highlights.filter((h) => h.radius !== undefined).map((h) => ({ color: h.color, radius: h.radius, corners: h.corners })),
           markers: layout.markers.map((m) => m.text),
         };
@@ -18765,7 +18955,7 @@ interface ImportGridItem {
  * group named after the file), a raster image becomes one image item, and a
  * PDF contributes one item per page.
  */
-async function importResultToGridItems(result: ImportFileSuccess): Promise<ImportGridItem[]> {
+async function importResultToGridItems(result: Exclude<ImportFileSuccess, { kind: 'markdown' }>): Promise<ImportGridItem[]> {
   if (result.kind === 'svg') {
     // Unnamed content is named after the file; a lone named top layer (e.g.
     // a document-wide "circles" group) keeps the name the author gave it.
@@ -18840,6 +19030,13 @@ function transformImportedLayers(
       }
       stroke.width = Math.max(0.1, stroke.width * scale);
       if (stroke.fontSize !== undefined) stroke.fontSize *= scale;
+      // A text's frame is drawn from its anchor, and grows or shrinks with its size.
+      const frame = stroke.typeset?.frame;
+      if (frame && scale !== 1) {
+        const at = (p: { x: number; y: number }): { x: number; y: number } => ({ x: p.x * scale, y: p.y * scale });
+        stroke.typeset = { ...stroke.typeset!, frame: { ...frame, anchors: frame.anchors.map((a) => ({ ...a, p: at(a.p), ...(a.hIn ? { hIn: at(a.hIn) } : {}), ...(a.hOut ? { hOut: at(a.hOut) } : {}) })) } };
+      }
+      if (stroke.textBoxWidth !== undefined) stroke.textBoxWidth *= scale;
       if (stroke.imageWidth !== undefined) stroke.imageWidth *= scale;
       if (stroke.imageHeight !== undefined) stroke.imageHeight *= scale;
       // A blur and a shadow shrink with what they are on.

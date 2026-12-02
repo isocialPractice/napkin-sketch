@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { isLinkStroke, linkKind, linkName, linkPlaceholder, linkPlaceholderSvg, safeLinkPath, type LinkResolver } from '../src/core/link.js';
+import { isLinkStroke, isMarkdownLink, linkHrefFor, linkKind, linkMediaType, linkName, linkPlaceholder, linkPlaceholderSvg, safeLinkPath, type LinkResolver } from '../src/core/link.js';
 import { normalizeSketchBook, parseSketchBook, serializeSketchBook } from '../src/core/serialize.js';
 import { sketchesToPdf } from '../src/core/pdf.js';
 import { Surface } from '../src/renderer/surface.js';
@@ -139,6 +139,44 @@ test('the loader keeps a link on an image item, and only there', () => {
   assert.deepEqual(strokes.map(isLinkStroke), [true, true, false, false]);
   const reread = parseSketchBook(serializeSketchBook(normalizeSketchBook(raw, 'x')), 'x').sketches[0].strokes[0];
   assert.deepEqual([reread.link, reread.image], [{ href: 'assets/logo.svg', kind: 'svg' }, placeholder]);
+});
+
+test('a Markdown file is a link of its own kind, which a Markdown Flow text keeps through a save and nothing else does', () => {
+  assert.deepEqual(['notes.md', 'docs/Brief.MARKDOWN', 'notes.md?raw=1', 'notes.mdx'].map(linkKind), ['markdown', 'markdown', 'markdown', 'unknown']);
+  assert.equal(linkMediaType('markdown'), 'text/markdown');
+  const text = (extra: Record<string, unknown>) => ({ tool: 'text', text: '## Acme Corp', points: [{ x: 40, y: 40 }], ...extra });
+  const raw = {
+    sketches: [
+      {
+        strokes: [
+          text({ typeset: { kind: 'point', flow: 'markdown' }, link: { href: 'notes.md', kind: 'markdown' } }),
+          text({ typeset: { kind: 'point', flow: 'markdown' }, link: { href: 'docs/brief.markdown' } }),
+          text({ typeset: { kind: 'point' }, link: { href: 'notes.md', kind: 'markdown' } }),
+          text({ typeset: { kind: 'point', flow: 'markdown' }, link: { href: 'logo.svg', kind: 'svg' } }),
+        ],
+      },
+    ],
+  };
+  const strokes = normalizeSketchBook(raw, 'x').sketches[0].strokes;
+  assert.deepEqual(
+    strokes.map((s) => s.link),
+    [{ href: 'notes.md', kind: 'markdown' }, { href: 'docs/brief.markdown', kind: 'markdown' }, undefined, undefined],
+    'a Markdown Flow text follows a Markdown file; a plain text follows nothing, and a text follows no picture',
+  );
+  assert.deepEqual(strokes.map(isMarkdownLink), [true, true, false, false]);
+  assert.deepEqual(strokes.map(isLinkStroke), [false, false, false, false], 'a linked text is no linked picture');
+  const reread = parseSketchBook(serializeSketchBook(normalizeSketchBook(raw, 'x')), 'x').sketches[0].strokes[0];
+  assert.deepEqual([reread.link, reread.text], [{ href: 'notes.md', kind: 'markdown' }, '## Acme Corp'], 'the link and its last copy, through a save');
+});
+
+test("a picked file's link is its path from the book's folder when it is inside it, else its full path", () => {
+  assert.equal(linkHrefFor('C:\\Users\\demo-user\\Documents\\notes.md', 'C:\\Users\\demo-user\\Documents\\acme.skbk'), 'notes.md');
+  assert.equal(linkHrefFor('c:\\users\\demo-user\\documents\\briefs\\notes.md', 'C:\\Users\\demo-user\\Documents\\acme.skbk'), 'briefs/notes.md', 'a Windows path in any case');
+  assert.equal(linkHrefFor('C:\\Users\\demo-user\\notes.md', 'C:\\Users\\demo-user\\Documents\\acme.skbk'), 'C:/Users/demo-user/notes.md', 'outside the folder: its full path');
+  assert.equal(linkHrefFor('/home/demo-user/notes/notes.md', '/home/demo-user/notes/acme.skbk'), 'notes.md');
+  assert.equal(linkHrefFor('/home/demo-user/Notes/notes.md', '/home/demo-user/notes/acme.skbk'), '/home/demo-user/Notes/notes.md', 'a POSIX path matches its case');
+  assert.equal(linkHrefFor('C:\\Users\\demo-user\\notes.md', null), 'C:/Users/demo-user/notes.md', 'a book not yet saved: its full path');
+  assert.equal(safeLinkPath(linkHrefFor('C:\\Users\\demo-user\\notes.md', null)), null, 'which no host follows for a book it did not pick the file for');
 });
 
 test('link in a script is one image item on a layer of its own, drawn as its placeholder', () => {

@@ -396,6 +396,9 @@ test('the right-click menus and dropdowns are the old ones with exactly the docu
       item('Last Effect…', 'noLastEffect'),
       item('Expand Appearance', 'noGeometryEffects'),
       item('Clear Appearance', 'noEffects'),
+      // A linked Markdown text's way out (1.2.0): a block of its own, greyed with none selected.
+      '---',
+      item('Embed Markdown', 'noLinkedMarkdown'),
     ],
     // The new Pages menu: Add Page opens the three ways to start a page, and
     // Previous and Next Page have a block of their own.
@@ -617,6 +620,7 @@ const MENU_BAR = [
   '  Area Type Options…',
   '  ---',
   '  [ ] Markdown Flow (Ctrl+Alt+M)',
+  '  Embed Markdown',
   '  Clean Language Accents',
   '    Apply… (Ctrl+Alt+L)',
   '    Remove Accents',
@@ -906,6 +910,7 @@ test('the tools a user can move to another type are the ones the plan lists', ()
     'type-orientation',
     'type-area-options',
     'type-markdown',
+    'embed-markdown',
     'type-accents',
     'expand-text',
     'tool-pen',
@@ -992,7 +997,7 @@ test('the types a tool can be moved to are the sub-types the menus accept, by ma
       types: ['Draw:Add:vector', 'Draw:Modify:element', 'Draw:Combine:element', 'Draw:Subtract:vector', 'Draw:Add:mark', 'Draw:Modify:vector', 'Draw:Subtract:mark'],
     },
     { main: 'Effect', types: ['Effect:Add:effect', 'Effect:Modify:effect'] },
-    { main: 'Type', types: ['Type:Modify:type', 'Type:Convert:type'] },
+    { main: 'Type', types: ['Type:Modify:type', 'Type:Convert:type', 'Type:Convert:link'] },
     { main: 'API', types: ['API:automate:mixed'] },
   ]);
 });

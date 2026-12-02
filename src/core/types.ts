@@ -337,11 +337,14 @@ export interface Stroke {
   /** Rendered image height in pixels (image items). */
   imageHeight?: number;
   /**
-   * A linked file (image items only): the item stands for the file at `href`
-   * rather than holding its contents. `image` then holds a placeholder, a
-   * dashed box with the file's name, which is what the canvas draws and what
-   * a build that does not know this field shows; an output that can read the
-   * file draws the file. See `core/link.ts`.
+   * A linked file: the item stands for the file at `href` rather than holding
+   * its contents. On an image item, `image` then holds a placeholder, a dashed
+   * box with the file's name, which is what the canvas draws and what a build
+   * that does not know this field shows; an output that can read the file
+   * draws the file. On a Markdown Flow text, it is a Markdown file, kind
+   * `markdown`, whose body the text holds as its last copy: a build that does
+   * not know this field shows that copy as a Markdown text of its own. See
+   * `core/link.ts`.
    */
   link?: StrokeLink;
   /**
@@ -353,7 +356,7 @@ export interface Stroke {
 }
 
 /** The kinds of file a link names, read from its extension. */
-export type LinkKind = 'svg' | 'png' | 'jpeg' | 'gif' | 'pdf' | 'unknown';
+export type LinkKind = 'svg' | 'png' | 'jpeg' | 'gif' | 'pdf' | 'markdown' | 'unknown';
 
 /** A linked file: where it is, and what kind of file it is. */
 export interface StrokeLink {
